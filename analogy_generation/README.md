@@ -1,6 +1,6 @@
 # Analogy Generation Pipeline
 
-A modular system for generating different types of analogies for scientific questions from the GPQA dataset.
+A modular system for generating different types of analogies for scientific questions. Works with any dataset structure through configurable column mapping.
 
 ## Structure
 
@@ -11,7 +11,9 @@ analogy_generation/
 │   ├── config.py        # Configuration and constants
 │   ├── csv_utils.py     # CSV reading/writing utilities
 │   ├── csv_lookup.py    # CSV field lookup utilities
-│   └── json_utils.py    # JSON parsing with fallbacks
+│   ├── column_mapping.py # Flexible column mapping for different datasets
+│   ├── json_utils.py    # JSON parsing with fallbacks
+│   └── model_utils.py   # Model instance handling
 ├── methods/             # Individual analogy generation methods
 │   ├── pag.py          # Progressive Analogy Generation
 │   ├── sag.py          # Single-Concept Analogy Generation
@@ -26,6 +28,8 @@ analogy_generation/
 
 Before using the pipeline, you need to configure it with your settings:
 
+### Basic Configuration
+
 ```python
 from analogy_generation import set_config
 import hashlib
@@ -37,7 +41,7 @@ set_config("SUBJECT_TO_FILENAME", {
     "Chemistry": "data/gpqa_main/gpqa_chemistry.csv",
 })
 
-# API configuration
+# API configuration (if using string model names)
 set_config("BASE_URL", "https://api.openrouter.ai/api/v1")
 set_config("OPENAI_API_KEY", "your-api-key-here")
 
@@ -49,75 +53,70 @@ set_config("build_choices", lambda row: f"{row['Correct Answer']} | {row['Incorr
 set_config("OUTPUT_DIR", "output")
 ```
 
-## Usage
+### Custom Column Mapping (for non-GPQA datasets)
 
-### In Jupyter Notebooks (Async API)
+If your dataset uses different column names, configure the mapping:
 
 ```python
-from analogy_generation import generate_pag_async, generate_all_async
+# Example: Custom dataset with different column names
+set_config("COLUMN_MAP", {
+    "question": "question_text",           # Your dataset's question column
+    "correct_answer": "answer",            # Your dataset's correct answer column
+    "incorrect_answer_1": "distractor_1", # Your dataset's first distractor
+    "incorrect_answer_2": "distractor_2", # Your dataset's second distractor
+    "incorrect_answer_3": "distractor_3", # Your dataset's third distractor
+    "domain": "subject",                   # Optional: domain/subject column
+    "subdomain": "topic",                 # Optional: subdomain/topic column
+})
+
+# If your dataset doesn't have domain/subdomain columns, you can omit them:
+set_config("COLUMN_MAP", {
+    "question": "question_text",
+    "correct_answer": "answer",
+    "incorrect_answer_1": "distractor_1",
+    "incorrect_answer_2": "distractor_2",
+    "incorrect_answer_3": "distractor_3",
+    # domain and subdomain are optional
+})
+```
+
+## Usage
+
+### Using Model Loader (Recommended)
+
+```python
+from model_loader import load_model_openrouter
+from analogy_generation import set_config, generate_pag_async
+import pandas as pd
+
+# Load your data
+df = pd.read_csv("your_data.csv")
+
+# Configure (with custom column mapping if needed)
+set_config("COLUMN_MAP", {
+    "question": "your_question_col",
+    "correct_answer": "your_answer_col",
+    # ... etc
+})
+
+# Load model
+model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
+
+# Generate analogies
+subject_dfs = {"YourSubject": df.head(10)}  # Test with 10 rows
+await generate_pag_async(model, subject_dfs=subject_dfs)
+```
+
+### Using Model Name String (Backward Compatible)
+
+```python
+from analogy_generation import generate_pag_async
 
 # Generate PAG for all subjects
 await generate_pag_async("openai/gpt-4")
 
 # Generate all methods sequentially
 await generate_all_async("openai/gpt-4")
-
-# Generate for specific subjects
-subject_dfs = {
-    "Physics": physics_df,
-    "Chemistry": chemistry_df,
-}
-await generate_pag_async("openai/gpt-4", subject_dfs=subject_dfs)
-```
-
-### In Python Scripts (Sync API)
-
-```python
-from analogy_generation import generate_pag, generate_all
-
-# Generate PAG for all subjects
-generate_pag("openai/gpt-4")
-
-# Generate all methods sequentially
-generate_all("openai/gpt-4")
-```
-
-### Individual Methods
-
-Each method can be run individually:
-
-- `generate_pag_async()` / `generate_pag()` - Progressive Analogy Generation
-- `generate_sag_async()` / `generate_sag()` - Single-Concept Analogy Generation
-- `generate_hint_async()` / `generate_hint()` - Hint Generation
-- `generate_mcsag_async()` / `generate_mcsag()` - Multi-Concept SAG
-- `generate_lsag_async()` / `generate_lsag()` - Long Single-Concept Analogy Generation
-
-### Per-Subject APIs
-
-You can also run methods for individual subjects:
-
-```python
-from analogy_generation import run_pag_for_subject_async
-
-await run_pag_for_subject_async(
-    subject_df=physics_df,
-    subject_name="Physics",
-    generator_model="openai/gpt-4"
-)
-```
-
-## Archiving and Export
-
-```python
-from analogy_generation import write_full_corpus_zip, export_merged_corpus_csv
-
-# Create a ZIP archive with all subject CSVs
-zip_info = write_full_corpus_zip(include_logs=False, tag="v1")
-print(zip_info["local_path"])
-
-# Export merged CSV with all subjects
-merged_info = export_merged_corpus_csv(output_filename="gpqa_all_subjects.csv")
-print(merged_info["local_path"])
 ```
 
 ## Methods Overview
@@ -128,13 +127,14 @@ print(merged_info["local_path"])
 4. **MCSAG (Multi-Concept SAG)**: Generates independent analogies for multiple concepts
 5. **LSAG (Long Single-Concept Analogy Generation)**: Generates extended analogies for a single concept
 
-## Migration from Old Code
+## Column Mapping Details
 
-The old `analogy_generation_base_old.py` file has been refactored into this modular structure. The main changes:
+The system uses logical column names internally and maps them to your actual column names:
 
-1. **Configuration**: Instead of global variables, use `set_config()` and `get_config()`
-2. **Imports**: Import from `analogy_generation` instead of using global functions
-3. **Structure**: Code is now organized into logical modules
+- `question`: The question text (required)
+- `correct_answer`: The correct answer (required)
+- `incorrect_answer_1`, `incorrect_answer_2`, `incorrect_answer_3`: Distractors (required)
+- `domain`: Subject/domain (optional)
+- `subdomain`: Topic/subdomain (optional)
 
-The functionality remains the same, but the code is now more maintainable and easier to extend.
-
+All original columns from your dataset are preserved in the output CSV.

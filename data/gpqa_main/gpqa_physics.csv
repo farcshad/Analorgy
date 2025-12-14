@@ -29601,73 +29601,6 @@ Analogy: Imagine placing a heavy bowling ball on a stretched rubber sheet. The s
 
 Concept: Renormalization Group
 Analogy: Think about looking at a picture. From far away, you see the overall scene. As you zoom in, you see more details. As you zoom in even further, you might see individual pixels. The renormalization group is like a tool that lets you smoothly change your perspective, seeing the same system at different levels of detail, and understanding how the rules change as you zoom in or out.",,
-25b779df4e53731b,openai/gpt-4o-mini,2025-12-14T14:15:28.251202,Physics,Physics (general),"Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?
-",10^-4 eV,10^-11 eV,"10^-8 eV
-",10^-9 eV,"10^-4 eV | 10^-11 eV | 10^-8 eV
- | 10^-9 eV","[""Quantum States"", ""Energy Levels"", ""Lifetime of Quantum States"", ""Energy Uncertainty Principle"", ""Energy Resolution"", ""Frequency Resolution"", ""Fourier Transform"", ""Spectroscopy"", ""Distinguishing Energy Levels"", ""Energy Difference Calculation""]","Concept: Quantum States
-Analogy: Imagine a dance floor where each dancer represents a unique style, moving in their own rhythm, creating a vibrant atmosphere.
-
-Concept: Energy Levels
-Analogy: As the dancers move, some find themselves in different sections of the floor, each area representing a distinct energy level, where the music changes slightly.
-
-Concept: Lifetime of Quantum States
-Analogy: Each dancer stays in their section for a while, but eventually, they must transition to another area, reflecting the time they spend in each energy level.
-
-Concept: Energy Uncertainty Principle
-Analogy: As dancers shift between sections, their movements become less predictable, creating a sense of uncertainty about where they will land next.
-
-Concept: Energy Resolution
-Analogy: To better understand the dance, observers focus on specific sections, trying to capture the nuances of each dancer's style and energy.
-
-Concept: Frequency Resolution
-Analogy: As the music plays, the observers tune in to different beats, distinguishing the subtle variations in rhythm that define each dancer's unique style.
-
-Concept: Fourier Transform
-Analogy: By breaking down the entire performance into individual beats and movements, the observers can analyze the dance in a new light, revealing hidden patterns.
-
-Concept: Spectroscopy
-Analogy: With a keen eye, the observers use their insights to identify the distinct styles of each dancer, understanding how they contribute to the overall performance.
-
-Concept: Distinguishing Energy Levels
-Analogy: As they observe closely, the observers learn to differentiate between the dancers' styles, recognizing the unique energy each brings to the floor.
-
-Concept: Energy Difference Calculation
-Analogy: Finally, the observers prepare to compare the energy of each dancer, ready to combine their insights and reveal the intricate relationships between their movements.",,,,,,,
-cf2bcfecc994c492,openai/gpt-4o-mini,2025-12-14T14:15:28.251322,Physics,Relativistic Mechanics,"Consider the following metric:
-
-ds^{2}=\frac{32}{\left(4-x^{2}-y^{2}\right)}\left(dx^{2}+dy^{2}\right)
-
-What is the area of the pseudosphere of radius r=2?
-
-PS: for the maths use a LaTeX editor.",+\infty,0,4\pi\left(x^{2}-y^{2}\right),4\pi\left(x^{2}+y^{2}\right),+\infty | 0 | 4\pi\left(x^{2}-y^{2}\right) | 4\pi\left(x^{2}+y^{2}\right),"[""Metric"", ""Differential Geometry"", ""Curvature"", ""Pseudosphere"", ""Area Element"", ""Integration"", ""Parametrization"", ""Surface Area Calculation"", ""Geodesics"", ""Topology""]","Concept: Metric
-Analogy: Imagine a dance floor where each dancer has a unique way of measuring their steps, creating a rhythm that feels personal and distinct.
-
-Concept: Differential Geometry
-Analogy: As the dancers move, they begin to notice how their unique rhythms intertwine, creating a beautiful tapestry of movement that flows across the floor.
-
-Concept: Curvature
-Analogy: Some dancers find themselves bending and twisting, their movements curving gracefully, adding depth and dimension to the overall performance.
-
-Concept: Pseudosphere
-Analogy: One dancer, inspired by the curves, starts to spin in a way that mimics a surreal landscape, where the floor seems to dip and rise unexpectedly.
-
-Concept: Area Element
-Analogy: As the dance continues, each dancer begins to focus on the space they occupy, measuring their movements in relation to the unique shapes created by their peers.
-
-Concept: Integration
-Analogy: The dancers then decide to combine their movements, blending their individual rhythms into a harmonious sequence that captures the essence of the entire floor.
-
-Concept: Parametrization
-Analogy: To make this blend more fluid, they assign specific roles to each dancer, allowing them to express their unique styles while still fitting into the larger choreography.
-
-Concept: Surface Area Calculation
-Analogy: As they dance, they start to visualize the entire floor as a canvas, calculating how their combined movements cover the space, ensuring no part is left untouched.
-
-Concept: Geodesics
-Analogy: In their exploration, they discover the shortest paths between dancers, creating lines of connection that enhance the flow of their performance.
-
-Concept: Topology
-Analogy: Finally, they step back to see how all their movements can be woven together, forming a continuous dance that transcends individual styles, merging into a unified expression of art.",,,,,,,
 25b779df4e53731b,openai/gpt-4o,2025-12-14T14:15:53.271026,Physics,Physics (general),"Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?
 ",10^-4 eV,10^-11 eV,"10^-8 eV
 ",10^-9 eV,"10^-4 eV | 10^-11 eV | 10^-8 eV
@@ -29726,3 +29659,70 @@ Analogy: The tailor uses the flexible tape to measure each patch, ensuring the t
 
 Concept: Specific calculation for pseudosphere of radius r=2
 Analogy: The tailor focuses on the trumpet-shaped dress form, carefully measuring each patch to fit its unique curves.",,,,,,,
+25b779df4e53731b,openai/gpt-4o-mini,2025-12-14T15:00:26.203742,Physics,Physics (general),"Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?
+",10^-4 eV,10^-11 eV,"10^-8 eV
+",10^-9 eV,"10^-4 eV | 10^-11 eV | 10^-8 eV
+ | 10^-9 eV","[""Quantum States"", ""Energy Levels"", ""Lifetime of Quantum States"", ""Energy Uncertainty Principle"", ""Energy Resolution"", ""Spectroscopy"", ""Frequency Difference"", ""Energy Difference Calculation"", ""Distinguishing Energy Levels"", ""Quantum Measurement""]","Concept: Quantum States
+Analogy: Imagine a stage where actors can take on different roles, each representing a unique character in a play.
+
+Concept: Energy Levels
+Analogy: As the actors perform, they can choose to play their roles at different heights on the stage, each height symbolizing a distinct energy level.
+
+Concept: Lifetime of Quantum States
+Analogy: Some actors hold their roles longer than others, creating a dynamic where certain characters linger on stage while others quickly exit.
+
+Concept: Energy Uncertainty Principle
+Analogy: The actors' movements are unpredictable; the more they try to define their position on stage, the less certain they are about their timing.
+
+Concept: Energy Resolution
+Analogy: To understand the performance better, the audience needs to focus on the clarity of each actor's role, discerning the subtleties of their heights and movements.
+
+Concept: Spectroscopy
+Analogy: The audience uses special glasses to observe the actors, revealing hidden details about their roles and the heights they occupy.
+
+Concept: Frequency Difference
+Analogy: As the actors change roles, the audience notices the differences in their performances, akin to the varying rhythms of their dialogues.
+
+Concept: Energy Difference Calculation
+Analogy: To appreciate the shifts in the performance, the audience calculates the differences in heights and rhythms between the actors.
+
+Concept: Distinguishing Energy Levels
+Analogy: The audience learns to identify which actors are at which heights, recognizing the unique characteristics of each role they play.
+
+Concept: Quantum Measurement
+Analogy: Finally, the audience prepares to combine their observations, measuring the distinct performances of the actors to understand the entire play's energy dynamics.",,,,,,,
+cf2bcfecc994c492,openai/gpt-4o-mini,2025-12-14T15:00:26.203862,Physics,Relativistic Mechanics,"Consider the following metric:
+
+ds^{2}=\frac{32}{\left(4-x^{2}-y^{2}\right)}\left(dx^{2}+dy^{2}\right)
+
+What is the area of the pseudosphere of radius r=2?
+
+PS: for the maths use a LaTeX editor.",+\infty,0,4\pi\left(x^{2}-y^{2}\right),4\pi\left(x^{2}+y^{2}\right),+\infty | 0 | 4\pi\left(x^{2}-y^{2}\right) | 4\pi\left(x^{2}+y^{2}\right),"[""Coordinate Systems"", ""Differential Geometry"", ""Metrics"", ""Curvature"", ""Pseudosphere"", ""Area Calculation"", ""Integration"", ""Parametrization"", ""Surface Area of a Manifold"", ""Geometric Interpretation""]","Concept: Coordinate Systems
+Analogy: Imagine a treasure map where each spot is marked by a unique pair of directions, guiding you to hidden gems.
+
+Concept: Differential Geometry
+Analogy: As you explore the map, you notice that the paths twist and turn, revealing the landscape's hidden shapes and contours.
+
+Concept: Metrics
+Analogy: To measure your journey, you create a scale that helps you understand the distance between each treasure, making your exploration more precise.
+
+Concept: Curvature
+Analogy: As you walk, you feel the ground rise and dip, showing how the landscape bends and curves, affecting your path to the treasures.
+
+Concept: Pseudosphere
+Analogy: In one area, the ground stretches in unexpected ways, creating a unique terrain that challenges your sense of direction and distance.
+
+Concept: Area Calculation
+Analogy: To find the best routes, you start measuring the spaces between treasures, calculating how much ground you need to cover.
+
+Concept: Integration
+Analogy: You gather all your measurements, combining them to form a complete picture of the landscape, revealing the best paths to take.
+
+Concept: Parametrization
+Analogy: You decide to describe your journey using a series of steps, each one capturing a moment in your adventure across the map.
+
+Concept: Surface Area of a Manifold
+Analogy: As you chart your steps, you realize that the entire landscape can be understood as a collection of interconnected paths, each contributing to the whole.
+
+Concept: Geometric Interpretation
+Analogy: Finally, you visualize the entire map as a tapestry of paths and treasures, weaving together your journey into a harmonious exploration of the landscape.",,,,,,,

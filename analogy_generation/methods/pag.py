@@ -14,6 +14,7 @@ from langgraph.graph import StateGraph, END
 from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
 from ..core.model_utils import get_model_instance, get_model_name, ModelType
+from ..core.column_mapping import get_column_name, get_required_columns, extract_row_data, build_output_row
 from ..core.config import get_config
 
 # Configs
@@ -154,10 +155,12 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 
     # Build inputs & qids
     inputs, qids = [], []
+    question_col = get_column_name("question")
     for _, row in subject_df.iterrows():
-        qid = question_uid(row["Question"])
+        question_text = row[question_col]
+        qid = question_uid(question_text)
         qids.append(qid)
-        inputs.append({"question": row["Question"], "qid": qid, "concepts": [], "analogy_text": ""})
+        inputs.append({"question": question_text, "qid": qid, "concepts": [], "analogy_text": ""})
 
     # Run with bounded concurrency
     outputs = await graph.abatch(inputs, max_concurrency=PAG_CONCURRENCY)
@@ -175,33 +178,25 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
         except Exception:
             concepts_json = json.dumps([str(x) for x in concepts], ensure_ascii=False)
 
-        rows_to_append.append({
-            # identity / metadata
-            "question_uid": qid,
-            "generator_model": model_name,
-            "created_at": datetime.utcnow().isoformat(),
-
-            # original dataset columns (exact names preserved)
-            "High-level domain": src_row["High-level domain"],
-            "Subdomain": src_row.get("Subdomain", ""),
-            "Question": src_row["Question"],
-            "Correct Answer": src_row["Correct Answer"],
-            "Incorrect Answer 1": src_row["Incorrect Answer 1"],
-            "Incorrect Answer 2": src_row["Incorrect Answer 2"],
-            "Incorrect Answer 3": src_row["Incorrect Answer 3"],
-
-            # convenience display
-            "choices": build_choices(src_row),
-
-            # PAG outputs
-            "pag_concepts_json": concepts_json,
-            "pag_analogy_text": (analogy_text or "").strip(),
-
-            # leave these for later phases (SAG/HINT)
-            "sag_concept": "",
-            "sag_analogy_text": "",
-            "hint_text": "",
-        })
+        # Extract row data using column mapping
+        row_data = extract_row_data(src_row)
+        
+        # Build choices using original row (build_choices expects pandas Series)
+        choices_text = build_choices(src_row)
+        
+        # Build output row
+        output_row = build_output_row(
+            qid=qid,
+            model_name=model_name,
+            src_row_data=row_data,
+            choices=choices_text,
+            pag_concepts_json=concepts_json,
+            pag_analogy_text=(analogy_text or "").strip(),
+            sag_concept="",
+            sag_analogy_text="",
+            hint_text="",
+        )
+        rows_to_append.append(output_row)
 
     # Upsert (dedupe by (question_uid, generator_model))
     safe_upsert_rows(subject_name, rows_to_append)
@@ -210,10 +205,7 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 # Async-safe entry points
 async def run_pag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Notebook-friendly API: await this in Jupyter/Colab."""
-    required = [
-        "High-level domain", "Subdomain", "Question",
-        "Correct Answer", "Incorrect Answer 1", "Incorrect Answer 2", "Incorrect Answer 3",
-    ]
+    required = get_required_columns()
     missing = [c for c in required if c not in subject_df.columns]
     if missing:
         raise ValueError(f"{subject_name}: missing required columns: {missing}")

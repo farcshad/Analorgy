@@ -7,6 +7,13 @@ from .json_utils import (
     _maybe_save_raw,
 )
 from .model_utils import get_model_instance, get_model_name, ModelType
+from .column_mapping import (
+    get_column_map,
+    get_column_name,
+    get_required_columns,
+    extract_row_data,
+    build_output_row,
+)
 from .config import (
     CANONICAL_COLS,
     DEBUG_SAVE_RAW,
@@ -25,6 +32,11 @@ __all__ = [
     "get_model_instance",
     "get_model_name",
     "ModelType",
+    "get_column_map",
+    "get_column_name",
+    "get_required_columns",
+    "extract_row_data",
+    "build_output_row",
     "CANONICAL_COLS",
     "DEBUG_SAVE_RAW",
     "DEBUG_DIR",

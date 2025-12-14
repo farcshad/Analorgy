@@ -58,8 +58,18 @@ def get_model_name(model: ModelType) -> str:
         return model
     elif isinstance(model, ChatOpenAI):
         # Try to get model name from ChatOpenAI instance
-        # ChatOpenAI stores model name in the 'model' attribute
-        return getattr(model, "model", None) or getattr(model, "model_name", None) or "unknown_model"
+        # ChatOpenAI stores model name in the 'model_name' or 'model' attribute
+        model_name = getattr(model, "model_name", None)
+        if model_name:
+            return str(model_name)
+        model_name = getattr(model, "model", None)
+        if model_name:
+            return str(model_name)
+        # Try to get from model_kwargs if available
+        model_kwargs = getattr(model, "model_kwargs", {})
+        if isinstance(model_kwargs, dict) and "model" in model_kwargs:
+            return str(model_kwargs["model"])
+        return "unknown_model"
     elif isinstance(model, ChatHuggingFace):
         # For HuggingFace models, try to get the model name
         try:

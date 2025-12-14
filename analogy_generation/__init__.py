@@ -39,6 +39,7 @@ from .core import (
     ensure_canonical_cols,
     CANONICAL_COLS,
     ModelType,
+    get_model_name,
 )
 
 from .methods import (
@@ -81,6 +82,7 @@ __all__ = [
     "get_config",
     "CANONICAL_COLS",
     "ModelType",
+    "get_model_name",
     # Core utilities
     "safe_upsert_rows",
     "ensure_canonical_cols",
