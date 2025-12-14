@@ -7,12 +7,13 @@ from typing import List, Dict, Any
 import pandas as pd
 from pydantic import BaseModel, Field
 from langchain_core.output_parsers import PydanticOutputParser
-from langchain_openai import ChatOpenAI
+from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.graph import StateGraph, END
 
 from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
 from ..core.csv_lookup import lookup_existing_fields
+from ..core.model_utils import get_model_instance, get_model_name, ModelType
 from ..core.config import get_config
 
 # Configs
@@ -60,30 +61,8 @@ sag_concept_parser = PydanticOutputParser(pydantic_object=SAGConcept)
 sag_analogy_parser = PydanticOutputParser(pydantic_object=SAGAnalogy)
 
 
-# LLM factory
-def _get_llm_sag(model_name: str) -> ChatOpenAI:
-    """Build a ChatOpenAI client bound to BASE_URL/OPENAI_API_KEY."""
-    BASE_URL = get_config("BASE_URL")
-    OPENAI_API_KEY = get_config("OPENAI_API_KEY")
-    if BASE_URL is None or OPENAI_API_KEY is None:
-        raise RuntimeError("BASE_URL and OPENAI_API_KEY must be set via set_config()")
-    
-    extra = {}
-    try:
-        extra["response_format"] = {"type": "json_object"}
-    except Exception:
-        extra = {}
-    return ChatOpenAI(
-        model=model_name,
-        temperature=0,
-        api_key=OPENAI_API_KEY,
-        base_url=BASE_URL,
-        **extra,
-    )
-
-
 # Core LLM calls
-def _extract_sag_concept(question: str, llm: ChatOpenAI, model_name: str, qid: str) -> SAGConcept:
+def _extract_sag_concept(question: str, llm: BaseChatModel, model_name: str, qid: str) -> SAGConcept:
     prompt = single_concept_extraction_prompt.format(
         question=question,
         format_instructions=sag_concept_parser.get_format_instructions(),
@@ -94,7 +73,7 @@ def _extract_sag_concept(question: str, llm: ChatOpenAI, model_name: str, qid: s
     return _parse_with_fallback(raw, sag_concept_parser, default_value={"concept": ""})
 
 
-def _build_sag_analogy(concept: str, llm: ChatOpenAI, model_name: str, qid: str) -> SAGAnalogy:
+def _build_sag_analogy(concept: str, llm: BaseChatModel, model_name: str, qid: str) -> SAGAnalogy:
     prompt = sag_analogy_prompt.format(
         concept=concept,
         format_instructions=sag_analogy_parser.get_format_instructions(),
@@ -106,7 +85,7 @@ def _build_sag_analogy(concept: str, llm: ChatOpenAI, model_name: str, qid: str)
 
 
 # Graph
-def _build_sag_graph(llm: ChatOpenAI, model_name: str):
+def _build_sag_graph(llm: BaseChatModel, model_name: str):
     class SAGState(dict):
         question: str
         qid: str
@@ -133,15 +112,16 @@ def _build_sag_graph(llm: ChatOpenAI, model_name: str):
 
 
 # Async runner
-async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Builds a LangGraph with the given model and processes all rows concurrently."""
     question_uid = get_config("question_uid")
     build_choices = get_config("build_choices")
     if question_uid is None or build_choices is None:
         raise RuntimeError("question_uid and build_choices must be set via set_config()")
     
-    llm = _get_llm_sag(generator_model)
-    graph = _build_sag_graph(llm, generator_model)
+    llm = get_model_instance(generator_model)
+    model_name = get_model_name(generator_model)
+    graph = _build_sag_graph(llm, model_name)
 
     inputs, qids = [], []
     for _, row in subject_df.iterrows():
@@ -166,7 +146,7 @@ async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 
         rows_to_upsert.append({
             "question_uid": qid,
-            "generator_model": generator_model,
+            "generator_model": model_name,
             "created_at": datetime.utcnow().isoformat(),
 
             # original dataset columns
@@ -197,7 +177,7 @@ async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 
 
 # Async-safe entry points
-async def run_sag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+async def run_sag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Notebook-friendly API (await me)."""
     required = [
         "High-level domain", "Subdomain", "Question",
@@ -208,10 +188,11 @@ async def run_sag_for_subject_async(subject_df: pd.DataFrame, subject_name: str,
         raise ValueError(f"{subject_name}: missing required columns: {missing}")
 
     await _run_sag_async(subject_df.reset_index(drop=True), subject_name, generator_model)
-    print(f"[done] SAG finished for {subject_name} with model='{generator_model}'.")
+    model_name = get_model_name(generator_model)
+    print(f"[done] SAG finished for {subject_name} with model='{model_name}'.")
 
 
-def run_sag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+def run_sag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Script-friendly API."""
     try:
         asyncio.get_running_loop()
@@ -223,5 +204,6 @@ def run_sag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_m
         pass
 
     asyncio.run(_run_sag_async(subject_df.reset_index(drop=True), subject_name, generator_model))
-    print(f"[done] SAG finished for {subject_name} with model='{generator_model}'.")
+    model_name = get_model_name(generator_model)
+    print(f"[done] SAG finished for {subject_name} with model='{model_name}'.")
 

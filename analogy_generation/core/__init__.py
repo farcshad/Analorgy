@@ -6,6 +6,7 @@ from .json_utils import (
     _parse_with_fallback,
     _maybe_save_raw,
 )
+from .model_utils import get_model_instance, get_model_name, ModelType
 from .config import (
     CANONICAL_COLS,
     DEBUG_SAVE_RAW,
@@ -21,6 +22,9 @@ __all__ = [
     "_extract_json_block",
     "_parse_with_fallback",
     "_maybe_save_raw",
+    "get_model_instance",
+    "get_model_name",
+    "ModelType",
     "CANONICAL_COLS",
     "DEBUG_SAVE_RAW",
     "DEBUG_DIR",

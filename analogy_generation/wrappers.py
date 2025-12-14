@@ -10,6 +10,7 @@ from .methods import (
     run_mcsag_for_subject_async,
     run_lsag_for_subject_async,
 )
+from .core.model_utils import ModelType
 
 
 def _default_subject_dfs():
@@ -27,7 +28,7 @@ def _default_subject_dfs():
 
 
 # ---------- PAG ----------
-async def generate_pag_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_pag_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Notebook-friendly: await generate_pag_async("provider/model")
     Runs PAG for all subjects concurrently (or the provided subset in `subject_dfs`).
@@ -41,7 +42,7 @@ async def generate_pag_async(generator_model: str, subject_dfs: Optional[Dict[st
     print(f"[done] PAG complete for all subjects with model='{generator_model}'.")
 
 
-def generate_pag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_pag(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly wrapper. In notebooks, call generate_pag_async instead."""
     try:
         asyncio.get_running_loop()
@@ -55,7 +56,7 @@ def generate_pag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFr
 
 
 # ---------- SAG ----------
-async def generate_sag_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_sag_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Notebook-friendly: await generate_sag_async("provider/model")
     Runs SAG for all subjects concurrently.
@@ -69,7 +70,7 @@ async def generate_sag_async(generator_model: str, subject_dfs: Optional[Dict[st
     print(f"[done] SAG complete for all subjects with model='{generator_model}'.")
 
 
-def generate_sag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_sag(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly wrapper. In notebooks, call generate_sag_async instead."""
     try:
         asyncio.get_running_loop()
@@ -83,7 +84,7 @@ def generate_sag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFr
 
 
 # ---------- HINT ----------
-async def generate_hint_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_hint_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Notebook-friendly: await generate_hint_async("provider/model")
     Runs HINT for all subjects concurrently.
@@ -97,7 +98,7 @@ async def generate_hint_async(generator_model: str, subject_dfs: Optional[Dict[s
     print(f"[done] HINT complete for all subjects with model='{generator_model}'.")
 
 
-def generate_hint(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_hint(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly wrapper. In notebooks, call generate_hint_async instead."""
     try:
         asyncio.get_running_loop()
@@ -111,7 +112,7 @@ def generate_hint(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataF
 
 
 # ---------- MCSAG ----------
-async def generate_mcsag_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_mcsag_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Notebook-friendly: await generate_mcsag_async("provider/model")
     Runs Multi-Concept SAG for all subjects concurrently.
@@ -125,7 +126,7 @@ async def generate_mcsag_async(generator_model: str, subject_dfs: Optional[Dict[
     print(f"[done] MCSAG complete for all subjects with model='{generator_model}'.")
 
 
-def generate_mcsag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_mcsag(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly wrapper. In notebooks, call generate_mcsag_async instead."""
     try:
         asyncio.get_running_loop()
@@ -139,7 +140,7 @@ def generate_mcsag(generator_model: str, subject_dfs: Optional[Dict[str, pd.Data
 
 
 # ---------- LSAG ----------
-async def generate_lsag_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_lsag_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Notebook-friendly: await generate_lsag_async("provider/model")
     Runs LSAG for all subjects concurrently.
@@ -153,7 +154,7 @@ async def generate_lsag_async(generator_model: str, subject_dfs: Optional[Dict[s
     print(f"[done] LSAG complete for all subjects with model='{generator_model}'.")
 
 
-def generate_lsag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_lsag(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly wrapper. In notebooks, call generate_lsag_async instead."""
     try:
         asyncio.get_running_loop()
@@ -167,7 +168,7 @@ def generate_lsag(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataF
 
 
 # ---------- ALL METHODS ----------
-async def generate_all_async(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+async def generate_all_async(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """
     Run PAG → SAG → MCSAG → HINT for all subjects (await in notebooks).
     """
@@ -179,7 +180,7 @@ async def generate_all_async(generator_model: str, subject_dfs: Optional[Dict[st
     print(f"[done] PAG+SAG+MCSAG+HINT complete for all subjects with model='{generator_model}'.")
 
 
-def generate_all(generator_model: str, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
+def generate_all(generator_model: ModelType, subject_dfs: Optional[Dict[str, pd.DataFrame]] = None):
     """Script-friendly: run all four stages sequentially."""
     try:
         asyncio.get_running_loop()

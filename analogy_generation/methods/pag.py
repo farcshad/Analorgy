@@ -8,11 +8,12 @@ from typing import List, Dict, Any
 import pandas as pd
 from pydantic import BaseModel, Field
 from langchain_core.output_parsers import PydanticOutputParser
-from langchain_openai import ChatOpenAI
+from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.graph import StateGraph, END
 
 from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
+from ..core.model_utils import get_model_instance, get_model_name, ModelType
 from ..core.config import get_config
 
 # Configs
@@ -80,30 +81,8 @@ concepts_parser = PydanticOutputParser(pydantic_object=ConceptList)
 analogy_parser = PydanticOutputParser(pydantic_object=AnalogyChain)
 
 
-# LLM factory
-def _get_llm(model_name: str) -> ChatOpenAI:
-    """Build a ChatOpenAI client bound to BASE_URL/OPENAI_API_KEY."""
-    BASE_URL = get_config("BASE_URL")
-    OPENAI_API_KEY = get_config("OPENAI_API_KEY")
-    if BASE_URL is None or OPENAI_API_KEY is None:
-        raise RuntimeError("BASE_URL and OPENAI_API_KEY must be set via set_config()")
-    
-    extra = {}
-    try:
-        extra["response_format"] = {"type": "json_object"}
-    except Exception:
-        extra = {}
-    return ChatOpenAI(
-        model=model_name,
-        temperature=0,
-        api_key=OPENAI_API_KEY,
-        base_url=BASE_URL,
-        **extra,
-    )
-
-
 # Core LLM calls
-def _extract_concepts(question: str, llm: ChatOpenAI, model_name: str, qid: str) -> ConceptList:
+def _extract_concepts(question: str, llm: BaseChatModel, model_name: str, qid: str) -> ConceptList:
     prompt = concept_extraction_prompt.format(
         question=question,
         format_instructions=concepts_parser.get_format_instructions(),
@@ -116,7 +95,7 @@ def _extract_concepts(question: str, llm: ChatOpenAI, model_name: str, qid: str)
     )
 
 
-def _build_progressive_analogy(concepts: List[str], llm: ChatOpenAI, model_name: str, qid: str) -> AnalogyChain:
+def _build_progressive_analogy(concepts: List[str], llm: BaseChatModel, model_name: str, qid: str) -> AnalogyChain:
     prompt = analogy_prompt.format(
         concepts=concepts,
         format_instructions=analogy_parser.get_format_instructions(),
@@ -132,7 +111,7 @@ def _build_progressive_analogy(concepts: List[str], llm: ChatOpenAI, model_name:
 
 
 # LangGraph graph
-def _build_pag_graph(llm: ChatOpenAI, model_name: str):
+def _build_pag_graph(llm: BaseChatModel, model_name: str):
     class PAGState(dict):
         question: str
         qid: str
@@ -162,15 +141,16 @@ def _build_pag_graph(llm: ChatOpenAI, model_name: str):
 
 
 # Async runner
-async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Builds a LangGraph with the given model and processes all rows concurrently."""
     question_uid = get_config("question_uid")
     build_choices = get_config("build_choices")
     if question_uid is None or build_choices is None:
         raise RuntimeError("question_uid and build_choices must be set via set_config()")
     
-    llm = _get_llm(generator_model)
-    graph = _build_pag_graph(llm, generator_model)
+    llm = get_model_instance(generator_model)
+    model_name = get_model_name(generator_model)
+    graph = _build_pag_graph(llm, model_name)
 
     # Build inputs & qids
     inputs, qids = [], []
@@ -198,7 +178,7 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
         rows_to_append.append({
             # identity / metadata
             "question_uid": qid,
-            "generator_model": generator_model,
+            "generator_model": model_name,
             "created_at": datetime.utcnow().isoformat(),
 
             # original dataset columns (exact names preserved)
@@ -228,7 +208,7 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 
 
 # Async-safe entry points
-async def run_pag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+async def run_pag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Notebook-friendly API: await this in Jupyter/Colab."""
     required = [
         "High-level domain", "Subdomain", "Question",
@@ -239,10 +219,11 @@ async def run_pag_for_subject_async(subject_df: pd.DataFrame, subject_name: str,
         raise ValueError(f"{subject_name}: missing required columns: {missing}")
 
     await _run_pag_async(subject_df.reset_index(drop=True), subject_name, generator_model)
-    print(f"[done] PAG finished for {subject_name} with model='{generator_model}'.")
+    model_name = get_model_name(generator_model)
+    print(f"[done] PAG finished for {subject_name} with model='{model_name}'.")
 
 
-def run_pag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
+def run_pag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_model: ModelType):
     """Script-friendly API: call this in plain .py files."""
     try:
         asyncio.get_running_loop()
@@ -254,5 +235,6 @@ def run_pag_for_subject(subject_df: pd.DataFrame, subject_name: str, generator_m
         pass
 
     asyncio.run(_run_pag_async(subject_df.reset_index(drop=True), subject_name, generator_model))
-    print(f"[done] PAG finished for {subject_name} with model='{generator_model}'.")
+    model_name = get_model_name(generator_model)
+    print(f"[done] PAG finished for {subject_name} with model='{model_name}'.")
 
