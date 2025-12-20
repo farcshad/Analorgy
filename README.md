@@ -1,9 +1,10 @@
-# Analogy Generation Pipeline
+# Analogy Generation and Question Answering Pipeline
 
-A modular Python system for generating different types of analogies for scientific questions. Supports multiple datasets through flexible column mapping and works with various LLM providers via model loaders.
+A modular Python system for generating different types of analogies for scientific questions and evaluating how well models answer questions with and without analogies. Supports multiple datasets through flexible column mapping and works with various LLM providers via model loaders.
 
 ## Features
 
+### Analogy Generation
 - **Multiple Analogy Types**:
   - **PAG** (Progressive Analogy Generation): Builds analogies step-by-step, with each step extending previous ones
   - **SAG** (Single-Concept Analogy Generation): Concise analogies for a single central concept
@@ -11,6 +12,17 @@ A modular Python system for generating different types of analogies for scientif
   - **MCSAG** (Multi-Concept SAG): Independent analogies for multiple concepts
   - **LSAG** (Long Single-Concept Analogy Generation): Extended analogies for a single concept
 
+### Question Answering
+- **Multiple QA Methods**: Evaluate models answering questions with baseline (no analogy), PAG, SAG, HINT, MCSAG, and LSAG
+- **Answer Extraction**: Robust extraction of final answer letters from raw model outputs
+- **Concurrent Processing**: Async processing with configurable concurrency
+
+### Analysis
+- **Accuracy Calculation**: Calculate accuracies for different methods and model combinations
+- **Model Comparison**: Compare different student models and generator models
+- **Summary Reports**: Generate comprehensive summary tables
+
+### System Features
 - **Flexible Dataset Support**: Works with any dataset structure through configurable column mapping
 - **Multiple Model Providers**: Supports OpenRouter, Avalai, HuggingFace, and any OpenAI-compatible API
 - **Async/Sync APIs**: Works in both Jupyter notebooks and Python scripts
@@ -23,6 +35,31 @@ A modular Python system for generating different types of analogies for scientif
 pip install pandas langchain langchain-openai langchain-huggingface langgraph pydantic
 ```
 
+## Project Structure
+
+```
+Analorgy/
+├── analogy_generation/      # Analogy generation pipeline
+│   ├── core/               # Core utilities (CSV, JSON, config, column mapping)
+│   ├── methods/            # Individual analogy generation methods
+│   ├── wrappers.py         # High-level APIs for all subjects
+│   └── archiver.py         # Archive and export utilities
+├── question_answering/      # Question answering pipeline
+│   ├── core/               # Core utilities (prompts, extraction, CSV)
+│   ├── runner.py           # Main orchestrator for all QA methods
+│   ├── wrappers.py         # High-level APIs
+│   ├── extraction.py       # Re-extract final answers
+│   └── retry.py            # Retry utilities for failed extractions
+├── analysis/               # Analysis and comparison utilities
+│   ├── core/               # Accuracy calculation and data loading
+│   └── comparison.py       # Comparison and aggregation functions
+├── data/                   # Dataset files
+│   └── gpqa_main/         # GPQA dataset files
+├── model_loader.py         # Model loading utilities
+├── test1.ipynb            # Test notebook
+└── README.md              # This file
+```
+
 ## Quick Start
 
 ### 1. Basic Setup
@@ -32,6 +69,8 @@ import pandas as pd
 import hashlib
 from model_loader import load_model_openrouter
 from analogy_generation import set_config, generate_pag_async
+from question_answering import run_qa_all_subjects_async
+from analysis import load_answer_csvs, compare_methods
 
 # Load your data
 df = pd.read_csv("data/gpqa_main/gpqa_physics.csv")
@@ -39,60 +78,62 @@ df = pd.read_csv("data/gpqa_main/gpqa_physics.csv")
 # Configure the system
 set_config("SUBJECT_TO_FILENAME", {
     "Physics": "data/gpqa_main/gpqa_physics.csv",
+    "Biology": "data/gpqa_main/gpqa_biology.csv",
+    "Chemistry": "data/gpqa_main/gpqa_chemistry.csv",
 })
 
 set_config("question_uid", lambda q: hashlib.md5(q.encode()).hexdigest()[:16])
 set_config("build_choices", lambda row: f"{row['Correct Answer']} | {row['Incorrect Answer 1']} | {row['Incorrect Answer 2']} | {row['Incorrect Answer 3']}")
-
-# Load model
-model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
-
-# Generate analogies
-await generate_pag_async(model, subject_dfs={"Physics": df.head(10)})
+set_config("OUTPUT_DIR", "output")
 ```
 
-### 2. Using Model Name String (Alternative)
+### 2. Generate Analogies
 
 ```python
-from analogy_generation import set_config, generate_pag_async
+# Load generator model
+generator_model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
 
-# Configure API credentials
-set_config("BASE_URL", "https://api.openrouter.ai/api/v1")
-set_config("OPENAI_API_KEY", "your-api-key")
+# Generate analogies for all subjects
+subject_dfs = {
+    "Physics": df.head(10),  # Test with 10 rows
+    "Biology": df.head(10),
+    "Chemistry": df.head(10),
+}
 
-# Use model name string
-await generate_pag_async("openai/gpt-4o-mini", subject_dfs={"Physics": df})
+await generate_pag_async(generator_model, subject_dfs=subject_dfs)
 ```
 
-## Project Structure
+### 3. Run Question Answering
 
+```python
+# Load student model
+student_model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
+
+# Run QA for all subjects
+await run_qa_all_subjects_async(
+    generator_model="openai/gpt-4o-mini",  # Model that generated analogies
+    student_model=student_model,           # Model answering questions
+    subject_dfs=subject_dfs
+)
 ```
-Analorgy/
-├── analogy_generation/          # Main package
-│   ├── __init__.py              # Public API
-│   ├── core/                    # Core utilities
-│   │   ├── config.py           # Configuration management
-│   │   ├── csv_utils.py        # CSV reading/writing
-│   │   ├── csv_lookup.py       # Field lookup utilities
-│   │   ├── column_mapping.py   # Flexible column mapping
-│   │   ├── json_utils.py       # JSON parsing with fallbacks
-│   │   └── model_utils.py      # Model instance handling
-│   ├── methods/                 # Analogy generation methods
-│   │   ├── pag.py              # Progressive Analogy Generation
-│   │   ├── sag.py              # Single-Concept Analogy Generation
-│   │   ├── hint.py             # Hint Generation
-│   │   ├── mcsag.py            # Multi-Concept SAG
-│   │   └── lsag.py             # Long Single-Concept Analogy Generation
-│   ├── wrappers.py              # High-level wrappers
-│   ├── archiver.py              # Archive and export utilities
-│   └── README.md                # Detailed documentation
-├── model_loader.py              # Model loading utilities
-├── data/                        # Dataset files
-│   └── gpqa_main/
-│       ├── gpqa_physics.csv
-│       ├── gpqa_biology.csv
-│       └── gpqa_chemistry.csv
-└── README.md                    # This file
+
+### 4. Analyze Results
+
+```python
+# Load answer CSVs
+answer_dfs = load_answer_csvs()
+
+# Compare methods
+comparison = compare_methods(answer_dfs)
+print(comparison)
+
+# Compare student models
+student_comparison = compare_students(
+    answer_dfs,
+    generator_model="openai/gpt-4o-mini",
+    methods=["baseline", "pag", "sag"]
+)
+print(student_comparison)
 ```
 
 ## Configuration
@@ -140,161 +181,90 @@ set_config("COLUMN_MAP", {
 
 ## Usage Examples
 
-### Example 1: Generate PAG for All Subjects
+### Example 1: Complete Pipeline
 
 ```python
 from model_loader import load_model_openrouter
-from analogy_generation import generate_pag_async
-import pandas as pd
-
-# Load data
-fs = pd.read_csv("data/gpqa_main/gpqa_physics.csv")
-bs = pd.read_csv("data/gpqa_main/gpqa_biology.csv")
-cs = pd.read_csv("data/gpqa_main/gpqa_chemistry.csv")
-
-# Load model
-model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
-
-# Generate for all subjects
-subject_dfs = {
-    "Physics": fs,
-    "Biology": bs,
-    "Chemistry": cs,
-}
-
-await generate_pag_async(model, subject_dfs=subject_dfs)
-```
-
-### Example 2: Generate All Methods Sequentially
-
-```python
 from analogy_generation import generate_all_async
+from question_answering import run_qa_all_subjects_async
+from analysis import load_answer_csvs, compare_methods
 
-# Run PAG → SAG → MCSAG → HINT for all subjects
-await generate_all_async(model, subject_dfs=subject_dfs)
+# 1. Generate all analogy types
+generator_model = load_model_openrouter("openai/gpt-4o", temperature=0)
+await generate_all_async(generator_model, subject_dfs=subject_dfs)
+
+# 2. Run QA with multiple student models
+student_models = [
+    load_model_openrouter("openai/gpt-4o-mini", temperature=0),
+    load_model_openrouter("openai/gpt-4o", temperature=0),
+]
+
+for student_model in student_models:
+    await run_qa_all_subjects_async(
+        generator_model="openai/gpt-4o",
+        student_model=student_model,
+        subject_dfs=subject_dfs
+    )
+
+# 3. Analyze results
+answer_dfs = load_answer_csvs()
+comparison = compare_methods(answer_dfs)
+comparison.to_csv("results_comparison.csv", index=False)
 ```
 
-### Example 3: Custom Dataset
+### Example 2: Custom Column Mapping
 
 ```python
-# Load your custom dataset
-custom_df = pd.read_csv("your_custom_data.csv")
-
-# Configure column mapping
+# For datasets with different column names
 set_config("COLUMN_MAP", {
     "question": "question_text",
     "correct_answer": "answer",
-    "incorrect_answer_1": "wrong_1",
-    "incorrect_answer_2": "wrong_2",
-    "incorrect_answer_3": "wrong_3",
+    "incorrect_answer_1": "distractor_1",
+    "incorrect_answer_2": "distractor_2",
+    "incorrect_answer_3": "distractor_3",
 })
 
-# Update build_choices to match your column names
-set_config("build_choices", lambda row: f"{row['answer']} | {row['wrong_1']} | {row['wrong_2']} | {row['wrong_3']}")
-
-# Generate
-await generate_pag_async(model, subject_dfs={"CustomSubject": custom_df})
+# Now use the pipeline as normal
+await generate_pag_async(model, subject_dfs=subject_dfs)
 ```
 
-### Example 4: Single Subject
+### Example 3: Compare Different Generator Models
 
 ```python
-from analogy_generation import run_pag_for_subject_async
+from analysis import compare_generators
 
-await run_pag_for_subject_async(
-    subject_df=fs.head(10),
-    subject_name="Physics",
-    generator_model=model
+# Generate analogies with different models
+generators = ["openai/gpt-4o", "openai/gpt-4o-mini"]
+for gen_model in generators:
+    model = load_model_openrouter(gen_model, temperature=0)
+    await generate_pag_async(model, subject_dfs=subject_dfs)
+
+# Run QA with same student model
+student_model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
+for gen_model in generators:
+    await run_qa_all_subjects_async(
+        generator_model=gen_model,
+        student_model=student_model,
+        subject_dfs=subject_dfs
+    )
+
+# Compare which generator helps most
+answer_dfs = load_answer_csvs()
+comparison = compare_generators(
+    answer_dfs,
+    student_model="openai/gpt-4o-mini",
+    methods=["baseline", "pag"]
 )
+print(comparison)
 ```
 
-## Model Loaders
+## Module Documentation
 
-The system supports multiple model providers through `model_loader.py`:
+### Analogy Generation (`analogy_generation/`)
 
-### OpenRouter
+See `analogy_generation/README.md` for detailed documentation.
 
-```python
-from model_loader import load_model_openrouter
-
-model = load_model_openrouter(
-    model_name="openai/gpt-4o-mini",
-    temperature=0,
-    extra={"response_format": {"type": "json_object"}}
-)
-```
-
-### Avalai
-
-```python
-from model_loader import load_model_avalai
-
-model = load_model_avalai(
-    model_name="your-model",
-    temperature=0
-)
-```
-
-### HuggingFace
-
-```python
-from model_loader import load_model_huggingface
-
-model = load_model_huggingface(
-    model_name="meta-llama/Llama-2-7b-chat-hf",
-    device="cuda",  # or "cpu"
-    load_in_8bit=True
-)
-```
-
-## Data Format
-
-### Input CSV Format
-
-Your input CSV should have these columns (or configure `COLUMN_MAP`):
-
-- **Question**: The question text (required)
-- **Correct Answer**: The correct answer (required)
-- **Incorrect Answer 1/2/3**: Distractor answers (required)
-- **High-level domain**: Subject/domain (optional)
-- **Subdomain**: Topic/subdomain (optional)
-
-### Output CSV Format
-
-The output CSV includes:
-- All original columns from your dataset
-- `question_uid`: Unique identifier for each question
-- `generator_model`: Model used for generation
-- `created_at`: Timestamp
-- `choices`: Formatted answer choices
-- `pag_concepts_json`: PAG concepts (JSON)
-- `pag_analogy_text`: PAG analogy text
-- `sag_concept`: SAG concept
-- `sag_analogy_text`: SAG analogy text
-- `hint_text`: Hint text
-- `mcsag_concepts_json`: MCSAG concepts (JSON)
-- `mcsag_analogies_text`: MCSAG analogies text
-- `lsag_concept`: LSAG concept
-- `lsag_analogy_text`: LSAG analogy text
-
-## Archiving and Export
-
-```python
-from analogy_generation import write_full_corpus_zip, export_merged_corpus_csv
-
-# Create ZIP archive with all subject CSVs
-zip_info = write_full_corpus_zip(include_logs=False, tag="v1")
-print(f"Archive created: {zip_info['local_path']}")
-
-# Export merged CSV with all subjects
-merged_info = export_merged_corpus_csv(output_filename="all_subjects.csv")
-print(f"Merged CSV: {merged_info['local_path']}")
-```
-
-## API Reference
-
-### High-Level Wrappers
-
+**Main APIs:**
 - `generate_pag_async(model, subject_dfs)` - Generate PAG for all subjects
 - `generate_sag_async(model, subject_dfs)` - Generate SAG for all subjects
 - `generate_hint_async(model, subject_dfs)` - Generate hints for all subjects
@@ -302,67 +272,139 @@ print(f"Merged CSV: {merged_info['local_path']}")
 - `generate_lsag_async(model, subject_dfs)` - Generate LSAG for all subjects
 - `generate_all_async(model, subject_dfs)` - Generate all methods sequentially
 
-### Per-Subject APIs
+### Question Answering (`question_answering/`)
 
-- `run_pag_for_subject_async(subject_df, subject_name, generator_model)`
-- `run_sag_for_subject_async(subject_df, subject_name, generator_model)`
-- `run_hint_for_subject_async(subject_df, subject_name, generator_model)`
-- `run_mcsag_for_subject_async(subject_df, subject_name, generator_model)`
-- `run_lsag_for_subject_async(subject_df, subject_name, generator_model)`
+See `question_answering/README.md` for detailed documentation.
 
-### Configuration
+**Main APIs:**
+- `run_qa_for_subject_async(subject_df, subject_name, generator_model, student_model)` - Run QA for one subject
+- `run_qa_all_subjects_async(generator_model, student_model, subject_dfs)` - Run QA for all subjects
+- `extract_final_answers_inplace(csv_path)` - Re-extract final answers from raw answers
 
-- `set_config(key, value)` - Set configuration value
-- `get_config(key, default=None)` - Get configuration value
+### Analysis (`analysis/`)
 
-## Environment Variables
+See `analysis/README.md` for detailed documentation.
 
-Set these environment variables for API keys:
+**Main APIs:**
+- `load_answer_csvs(output_dir)` - Load all answer CSV files
+- `compare_methods(answer_dfs)` - Compare accuracy across methods
+- `compare_students(answer_dfs, generator_model)` - Compare different student models
+- `compare_generators(answer_dfs, student_model)` - Compare different generator models
+- `generate_summary_table(answer_dfs)` - Generate comprehensive summary
+
+## Input Data Format
+
+### Required Columns
+- **Question**: The question text (required)
+- **Correct Answer**: The correct answer (required)
+- **Incorrect Answer 1/2/3**: Distractor answers (required)
+
+### Optional Columns
+- **High-level domain**: Subject/domain (optional)
+- **Subdomain**: Topic/subdomain (optional)
+
+### Custom Column Mapping
+
+If your dataset uses different column names, configure the mapping:
+
+```python
+set_config("COLUMN_MAP", {
+    "question": "your_question_col",
+    "correct_answer": "your_answer_col",
+    "incorrect_answer_1": "distractor_1",
+    "incorrect_answer_2": "distractor_2",
+    "incorrect_answer_3": "distractor_3",
+    "domain": "subject",      # Optional
+    "subdomain": "topic",     # Optional
+})
+```
+
+## Output Files
+
+### Analogy Generation Output
+
+CSV files with columns:
+- All original columns from your dataset
+- `question_uid`: Unique identifier
+- `generator_model`: Model used for generation
+- `created_at`: Timestamp
+- `choices`: Formatted answer choices
+- `pag_concepts_json`, `pag_analogy_text`: PAG outputs
+- `sag_concept`, `sag_analogy_text`: SAG outputs
+- `hint_text`: Hint outputs
+- `mcsag_concepts_json`, `mcsag_analogies_text`: MCSAG outputs
+- `lsag_concept`, `lsag_analogy_text`: LSAG outputs
+
+### Question Answering Output
+
+CSV files named: `{student_model}_{subject}_answers.csv`
+
+Columns include:
+- Metadata: `question_uid`, `student_model`, `generator_model`, `created_at`
+- Original data: Question, answers, domain, subdomain, choices
+- Context provenance: All analogy texts used
+- Raw answers: `raw_answer_baseline`, `raw_answer_pag`, etc.
+- Final answers: `final_answer_baseline`, `final_answer_pag`, etc. (extracted letters: 'a', 'b', 'c', 'd', or 'n')
+
+## Concurrency Control
+
+Control concurrency with environment variables:
 
 ```bash
-export OPENROUTER_API_KEY="your-key"
-export AVALAI_API_KEY="your-key"
-export HUGGINGFACE_API_KEY="your-key"
+# Analogy generation concurrency
+export PAG_CONCURRENCY=4
+export SAG_CONCURRENCY=8
+
+# Question answering concurrency
+export QA_CONCURRENCY=8
 ```
+
+## Model Support
+
+The pipeline works with any model instance that can be loaded via `model_loader`:
+
+- **OpenRouter models**: `load_model_openrouter("openai/gpt-4o")`
+- **HuggingFace models**: `load_model_huggingface("meta-llama/Llama-2-7b-chat-hf")`
+- **Avalai models**: `load_model_avalai("model-name")`
+- **Any LangChain-compatible chat model**
+
+Just pass the loaded model instance to the generation/QA functions.
 
 ## Troubleshooting
 
 ### Import Errors
 
-If you get import errors in Jupyter, restart the kernel or reload modules:
+If you encounter import errors in Jupyter notebooks, try:
 
 ```python
+# Force reload modules
 import importlib
 import sys
-if 'analogy_generation' in sys.modules:
-    importlib.reload(sys.modules['analogy_generation'])
+modules_to_remove = [k for k in sys.modules.keys() if k.startswith('analogy_generation')]
+for mod in modules_to_remove:
+    del sys.modules[mod]
 ```
 
-### Missing Columns
+### Missing Analogies
 
-If you get column errors, configure `COLUMN_MAP` to match your dataset:
+If QA fails because analogies are missing:
 
-```python
-set_config("COLUMN_MAP", {
-    "question": "your_question_column",
-    # ... etc
-})
-```
+1. Make sure you've run analogy generation first
+2. Verify `SUBJECT_TO_FILENAME` points to the correct CSV files
+3. Check that `generator_model` name matches what was used for generation
 
-### Model Name Extraction
+### Accuracy Calculation Issues
 
-If model names aren't extracted correctly, you can manually set them:
+If accuracy calculation seems incorrect:
 
-```python
-from analogy_generation.core import get_model_name
-model_name = get_model_name(model)  # Will extract from model instance
-```
+1. Verify the "Correct Answer" column format
+2. Check that `final_answer_*` columns contain valid letters ('a', 'b', 'c', 'd', or 'n')
+3. Ensure answer extraction ran successfully
 
 ## License
 
 [Add your license here]
 
-## Contributing
+## Citation
 
-[Add contribution guidelines here]
-
+[Add citation information here]
