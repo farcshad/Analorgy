@@ -53,6 +53,8 @@ Analorgy/
 ├── analysis/               # Analysis and comparison utilities
 │   ├── core/               # Accuracy calculation and data loading
 │   └── comparison.py       # Comparison and aggregation functions
+├── results/                # Results aggregation
+│   └── aggregator.py       # Aggregate answers by student model
 ├── data/                   # Dataset files
 │   └── gpqa_main/         # GPQA dataset files
 ├── model_loader.py         # Model loading utilities
@@ -117,7 +119,17 @@ await run_qa_all_subjects_async(
 )
 ```
 
-### 4. Analyze Results
+### 4. Aggregate Results by Student
+
+```python
+from results import aggregate_all_students
+
+# Aggregate all student models into results folder
+results = aggregate_all_students()
+# Creates: results/{student_model}_all_answers.csv for each student
+```
+
+### 5. Analyze Results
 
 ```python
 # Load answer CSVs
@@ -187,6 +199,7 @@ set_config("COLUMN_MAP", {
 from model_loader import load_model_openrouter
 from analogy_generation import generate_all_async
 from question_answering import run_qa_all_subjects_async
+from results import aggregate_all_students
 from analysis import load_answer_csvs, compare_methods
 
 # 1. Generate all analogy types
@@ -206,7 +219,11 @@ for student_model in student_models:
         subject_dfs=subject_dfs
     )
 
-# 3. Analyze results
+# 3. Aggregate results by student model
+aggregated = aggregate_all_students()
+# Creates: results/{student_model}_all_answers.csv for each student
+
+# 4. Analyze results
 answer_dfs = load_answer_csvs()
 comparison = compare_methods(answer_dfs)
 comparison.to_csv("results_comparison.csv", index=False)
@@ -291,6 +308,15 @@ See `analysis/README.md` for detailed documentation.
 - `compare_students(answer_dfs, generator_model)` - Compare different student models
 - `compare_generators(answer_dfs, student_model)` - Compare different generator models
 - `generate_summary_table(answer_dfs)` - Generate comprehensive summary
+
+### Results Aggregation (`results/`)
+
+See `results/README.md` for detailed documentation.
+
+**Main APIs:**
+- `aggregate_by_student(student_model)` - Aggregate all answers for one student model
+- `aggregate_all_students()` - Aggregate all student models into results folder
+- `list_student_models()` - List all available student models
 
 ## Input Data Format
 
