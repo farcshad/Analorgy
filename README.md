@@ -24,6 +24,8 @@ A modular Python system for generating different types of analogies for scientif
 
 ### System Features
 - **Flexible Dataset Support**: Works with any dataset structure through configurable column mapping
+  - **New Format**: Supports datasets with `options` as JSON array (GPQA, MMLU, ARC) - handles variable number of options
+  - **Legacy Format**: Supports datasets with separate `Incorrect Answer 1/2/3` columns
 - **Multiple Model Providers**: Supports OpenRouter, Avalai, HuggingFace, and any OpenAI-compatible API
 - **Async/Sync APIs**: Works in both Jupyter notebooks and Python scripts
 - **CSV Management**: Automatic upsert logic preserves existing data and handles placeholders
@@ -95,11 +97,17 @@ set_config("OUTPUT_DIR", "output")
 # Load generator model
 generator_model = load_model_openrouter("openai/gpt-4o-mini", temperature=0)
 
-# Generate analogies for all subjects
+# Load data (new format with options as JSON array)
+import pandas as pd
+gpqa_df = pd.read_csv("data/GPQA_data.csv")
+mmlu_df = pd.read_csv("data/MMLU_data.csv")
+arc_df = pd.read_csv("data/ARC_data.csv")
+
+# Generate analogies for all datasets
 subject_dfs = {
-    "Physics": df.head(10),  # Test with 10 rows
-    "Biology": df.head(10),
-    "Chemistry": df.head(10),
+    "GPQA": gpqa_df.head(10),  # Test with 10 rows
+    "MMLU": mmlu_df.head(10),
+    "ARC": arc_df.head(10),
 }
 
 await generate_pag_async(generator_model, subject_dfs=subject_dfs)
@@ -156,17 +164,27 @@ print(student_comparison)
 from analogy_generation import set_config
 
 # Map subject names to output CSV paths
+# For new format (GPQA, MMLU, ARC with options as JSON array):
 set_config("SUBJECT_TO_FILENAME", {
-    "Physics": "data/gpqa_main/gpqa_physics.csv",
-    "Biology": "data/gpqa_main/gpqa_biology.csv",
-    "Chemistry": "data/gpqa_main/gpqa_chemistry.csv",
+    "GPQA": "data/GPQA_data.csv",
+    "MMLU": "data/MMLU_data.csv",
+    "ARC": "data/ARC_data.csv",
 })
+
+# For legacy format (separate incorrect answer columns):
+# set_config("SUBJECT_TO_FILENAME", {
+#     "Physics": "data/gpqa_main/gpqa_physics.csv",
+#     "Biology": "data/gpqa_main/gpqa_biology.csv",
+#     "Chemistry": "data/gpqa_main/gpqa_chemistry.csv",
+# })
 
 # Question UID generator (creates unique ID for each question)
 set_config("question_uid", lambda q: hashlib.md5(q.encode()).hexdigest()[:16])
 
-# Choices builder (formats answer choices for display)
-set_config("build_choices", lambda row: f"{row['Correct Answer']} | {row['Incorrect Answer 1']} | {row['Incorrect Answer 2']} | {row['Incorrect Answer 3']}")
+# Choices builder (optional - defaults to parsing options JSON array)
+# For new format, you can omit this and it will auto-parse the options column
+# For custom formatting:
+# set_config("build_choices", lambda row: " | ".join(json.loads(row['options'])))
 ```
 
 ### Optional Configuration
@@ -179,13 +197,16 @@ set_config("OUTPUT_DIR", "output")
 set_config("BASE_URL", "https://api.openrouter.ai/api/v1")
 set_config("OPENAI_API_KEY", "your-api-key")
 
-# Custom column mapping (for non-GPQA datasets)
+# Custom column mapping (for non-standard datasets)
+# The system automatically detects the format:
+# - New format: columns "question", "options" (JSON array), "correct answer", "macro subject", "micro subject"
+# - Legacy format: columns "Question", "Correct Answer", "Incorrect Answer 1/2/3", "High-level domain", "Subdomain"
+
+# If your dataset uses different column names, you can customize:
 set_config("COLUMN_MAP", {
     "question": "your_question_column",
     "correct_answer": "your_answer_column",
-    "incorrect_answer_1": "distractor_1",
-    "incorrect_answer_2": "distractor_2",
-    "incorrect_answer_3": "distractor_3",
+    "options": "your_options_column",  # JSON array for new format
     "domain": "subject",      # Optional
     "subdomain": "topic",     # Optional
 })

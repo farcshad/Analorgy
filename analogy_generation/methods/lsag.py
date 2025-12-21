@@ -14,6 +14,7 @@ from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
 from ..core.csv_lookup import lookup_existing_fields
 from ..core.config import get_config
+from ..core.column_mapping import extract_row_data, build_output_row, build_choices_from_row, get_required_columns
 
 # Configs
 LSAG_CONCURRENCY = int(os.environ.get("LSAG_CONCURRENCY", "4"))
@@ -146,9 +147,10 @@ async def _run_lsag_async(subject_df: pd.DataFrame, subject_name: str, generator
 
     inputs, qids = [], []
     for _, row in subject_df.iterrows():
-        qid = question_uid(row["Question"])
+        row_data = extract_row_data(row)
+        qid = question_uid(row_data["question"])
         qids.append(qid)
-        inputs.append({"question": row["Question"], "qid": qid, "concept": "", "analogy_text": ""})
+        inputs.append({"question": row_data["question"], "qid": qid, "concept": "", "analogy_text": ""})
 
     outputs = await graph.abatch(inputs, max_concurrency=LSAG_CONCURRENCY)
 
@@ -170,35 +172,39 @@ async def _run_lsag_async(subject_df: pd.DataFrame, subject_name: str, generator
             ]
         )
 
-        rows_to_upsert.append({
-            "question_uid": qid,
-            "generator_model": generator_model,
-            "created_at": datetime.utcnow().isoformat(),
-
-            # original dataset columns
-            "High-level domain": src_row["High-level domain"],
-            "Subdomain": src_row.get("Subdomain", ""),
-            "Question": src_row["Question"],
-            "Correct Answer": src_row["Correct Answer"],
-            "Incorrect Answer 1": src_row["Incorrect Answer 1"],
-            "Incorrect Answer 2": src_row["Incorrect Answer 2"],
-            "Incorrect Answer 3": src_row["Incorrect Answer 3"],
-
-            "choices": build_choices(src_row),
-
-            # preserve older outputs
-            "pag_concepts_json": existing.get("pag_concepts_json", ""),
-            "pag_analogy_text": existing.get("pag_analogy_text", ""),
-            "sag_concept": existing.get("sag_concept", ""),
-            "sag_analogy_text": existing.get("sag_analogy_text", ""),
-            "hint_text": existing.get("hint_text", ""),
-            "mcsag_concepts_json": existing.get("mcsag_concepts_json", ""),
-            "mcsag_analogies_text": existing.get("mcsag_analogies_text", ""),
-
-            # LSAG outputs
+        # Extract row data using column mapping
+        row_data = extract_row_data(src_row)
+        
+        # Build choices - use configured function or fallback to helper
+        build_choices_func = get_config("build_choices")
+        if build_choices_func:
+            try:
+                choices_text = build_choices_func(src_row)
+            except Exception:
+                choices_text = build_choices_from_row(src_row)
+        else:
+            choices_text = build_choices_from_row(src_row)
+        
+        # Build output row - only include LSAG and preserve existing fields
+        extra_fields = {
+            "choices": choices_text,
             "lsag_concept": lsag_concept or existing.get("lsag_concept", ""),
             "lsag_analogy_text": lsag_analogy_text or existing.get("lsag_analogy_text", ""),
-        })
+        }
+        # Preserve existing fields if they have values
+        for field in ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text", 
+                      "hint_text", "mcsag_concepts_json", "mcsag_analogies_text"]:
+            val = existing.get(field, "")
+            if val and str(val).strip():
+                extra_fields[field] = val
+        
+        output_row = build_output_row(
+            qid=qid,
+            model_name=generator_model,
+            src_row_data=row_data,
+            **extra_fields
+        )
+        rows_to_upsert.append(output_row)
 
     safe_upsert_rows(subject_name, rows_to_upsert)
 
@@ -206,10 +212,7 @@ async def _run_lsag_async(subject_df: pd.DataFrame, subject_name: str, generator
 # Async-safe entry points
 async def run_lsag_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
     """Notebook-friendly API: await this."""
-    required = [
-        "High-level domain", "Subdomain", "Question",
-        "Correct Answer", "Incorrect Answer 1", "Incorrect Answer 2", "Incorrect Answer 3",
-    ]
+    required = get_required_columns()
     missing = [c for c in required if c not in subject_df.columns]
     if missing:
         raise ValueError(f"{subject_name}: missing required columns: {missing}")

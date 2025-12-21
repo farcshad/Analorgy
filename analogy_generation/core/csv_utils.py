@@ -6,14 +6,26 @@ from .config import CANONICAL_COLS, get_config
 
 
 def ensure_canonical_cols(df: pd.DataFrame) -> pd.DataFrame:
-    """Ensure DataFrame has all canonical columns in the right order."""
-    for col in CANONICAL_COLS:
+    """
+    Ensure DataFrame has core required columns (not all optional analogy columns).
+    Only adds columns that are actually needed, not all possible analogy columns.
+    """
+    # Core required columns that should always exist
+    core_cols = [
+        "question_uid",
+        "generator_model",
+        "created_at",
+    ]
+    
+    # Only add core columns if missing - don't force all analogy columns
+    for col in core_cols:
         if col not in df.columns:
             df[col] = ""
-    # Reorder to match canonical order
-    existing_cols = [c for c in CANONICAL_COLS if c in df.columns]
-    extra_cols = [c for c in df.columns if c not in CANONICAL_COLS]
-    return df[existing_cols + extra_cols]
+    
+    # Reorder: core cols first, then other columns in their original order
+    existing_core = [c for c in core_cols if c in df.columns]
+    other_cols = [c for c in df.columns if c not in core_cols]
+    return df[existing_core + other_cols]
 
 
 def safe_upsert_rows(subject_name: str, new_rows: List[Dict]):

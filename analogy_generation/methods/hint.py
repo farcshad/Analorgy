@@ -14,6 +14,7 @@ from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
 from ..core.csv_lookup import lookup_existing_fields
 from ..core.config import get_config
+from ..core.column_mapping import extract_row_data, build_output_row, build_choices_from_row
 
 # Configs
 HINT_CONCURRENCY = int(os.environ.get("HINT_CONCURRENCY", "4"))
@@ -128,7 +129,8 @@ async def _run_hint_async(subject_df: pd.DataFrame, subject_name: str, generator
     # Prepare inputs with existing concept (if any)
     inputs, qids, existing_fields = [], [], []
     for _, row in subject_df.iterrows():
-        qid = question_uid(row["Question"])
+        row_data = extract_row_data(row)
+        qid = question_uid(row_data["question"])
         qids.append(qid)
         exist = lookup_existing_fields(
             subject_name, qid, generator_model,
@@ -136,7 +138,7 @@ async def _run_hint_async(subject_df: pd.DataFrame, subject_name: str, generator
         )
         existing_fields.append(exist)
         concept = exist.get("sag_concept", "").strip()
-        inputs.append({"question": row["Question"], "qid": qid, "concept": concept, "hint_text": ""})
+        inputs.append({"question": row_data["question"], "qid": qid, "concept": concept, "hint_text": ""})
 
     outputs = await graph.abatch(inputs, max_concurrency=HINT_CONCURRENCY)
 
@@ -151,31 +153,37 @@ async def _run_hint_async(subject_df: pd.DataFrame, subject_name: str, generator
             # preserve existing if ours is empty
             hint_text = exist.get("hint_text", "")
 
-        rows_to_upsert.append({
-            "question_uid": qid,
-            "generator_model": generator_model,
-            "created_at": datetime.utcnow().isoformat(),
-
-            # Original dataset columns
-            "High-level domain": src_row["High-level domain"],
-            "Subdomain": src_row.get("Subdomain", ""),
-            "Question": src_row["Question"],
-            "Correct Answer": src_row["Correct Answer"],
-            "Incorrect Answer 1": src_row["Incorrect Answer 1"],
-            "Incorrect Answer 2": src_row["Incorrect Answer 2"],
-            "Incorrect Answer 3": src_row["Incorrect Answer 3"],
-
-            "choices": build_choices(src_row),
-
-            # Preserve prior PAG/SAG fields
-            "pag_concepts_json": exist.get("pag_concepts_json", ""),
-            "pag_analogy_text": exist.get("pag_analogy_text", ""),
-            "sag_concept": exist.get("sag_concept", ""),
-            "sag_analogy_text": exist.get("sag_analogy_text", ""),
-
-            # Write hint
+        # Extract row data using column mapping
+        row_data = extract_row_data(src_row)
+        
+        # Build choices - use configured function or fallback to helper
+        build_choices_func = get_config("build_choices")
+        if build_choices_func:
+            try:
+                choices_text = build_choices_func(src_row)
+            except Exception:
+                choices_text = build_choices_from_row(src_row)
+        else:
+            choices_text = build_choices_from_row(src_row)
+        
+        # Build output row - only include hint and preserve existing fields
+        extra_fields = {
+            "choices": choices_text,
             "hint_text": hint_text,
-        })
+        }
+        # Preserve existing fields if they have values
+        for field in ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text"]:
+            val = exist.get(field, "")
+            if val and str(val).strip():
+                extra_fields[field] = val
+        
+        output_row = build_output_row(
+            qid=qid,
+            model_name=generator_model,
+            src_row_data=row_data,
+            **extra_fields
+        )
+        rows_to_upsert.append(output_row)
 
     # Upsert (updates placeholder or exact rows; dedup by (qid, model))
     safe_upsert_rows(subject_name, rows_to_upsert)
@@ -184,10 +192,8 @@ async def _run_hint_async(subject_df: pd.DataFrame, subject_name: str, generator
 # Async-safe entry points
 async def run_hint_for_subject_async(subject_df: pd.DataFrame, subject_name: str, generator_model: str):
     """Notebook-friendly API (await me)."""
-    required = [
-        "High-level domain", "Subdomain", "Question",
-        "Correct Answer", "Incorrect Answer 1", "Incorrect Answer 2", "Incorrect Answer 3",
-    ]
+    from ..core.column_mapping import get_required_columns
+    required = get_required_columns()
     missing = [c for c in required if c not in subject_df.columns]
     if missing:
         raise ValueError(f"{subject_name}: missing required columns: {missing}")

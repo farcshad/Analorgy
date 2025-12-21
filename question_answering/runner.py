@@ -12,7 +12,7 @@ from .core.csv_utils import safe_upsert_answers
 from .core.context_loader import load_context_map
 from analogy_generation.core.model_utils import get_model_name, get_model_instance, ModelType
 from analogy_generation.core.config import get_config
-from analogy_generation.core.column_mapping import get_column_name, get_column_map, extract_row_data
+from analogy_generation.core.column_mapping import get_column_name, get_column_map, extract_row_data, build_choices_from_row
 
 # Config
 QA_CONCURRENCY = int(os.environ.get("QA_CONCURRENCY", "8"))
@@ -113,11 +113,17 @@ async def run_qa_for_subject_async(
             "lsag_concept": "",
             "lsag_analogy_text": "",
         })
+        # Build choices - use configured function or fallback to helper
+        try:
+            choices_text = build_choices(r)
+        except Exception:
+            choices_text = build_choices_from_row(r)
+        
         items.append({
             "qid": qid,
             "row": r,
             "question": question_text,
-            "choices": build_choices(r),
+            "choices": choices_text,
             "pag_analogy": ctx["pag_analogy_text"],
             "sag_analogy": ctx["sag_analogy_text"],
             "hint_text": ctx["hint_text"],
@@ -182,7 +188,10 @@ async def run_qa_for_subject_async(
         base_row[col_map["incorrect_answer_3"]] = row_data.get("incorrect_answer_3", "")
         
         # Add choices and context
-        base_row["choices"] = build_choices(r)
+        try:
+            base_row["choices"] = build_choices(r)
+        except Exception:
+            base_row["choices"] = build_choices_from_row(r)
         base_row["pag_concepts_json"] = ctx.get("pag_concepts_json", "")
         base_row["pag_analogy_text"] = ctx.get("pag_analogy_text", "")
         base_row["sag_concept"] = ctx.get("sag_concept", "")

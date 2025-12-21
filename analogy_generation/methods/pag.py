@@ -14,7 +14,7 @@ from langgraph.graph import StateGraph, END
 from ..core.csv_utils import safe_upsert_rows
 from ..core.json_utils import _parse_with_fallback, _maybe_save_raw
 from ..core.model_utils import get_model_instance, get_model_name, ModelType
-from ..core.column_mapping import get_column_name, get_required_columns, extract_row_data, build_output_row
+from ..core.column_mapping import get_column_name, get_required_columns, extract_row_data, build_output_row, build_choices_from_row
 from ..core.config import get_config
 
 # Configs
@@ -163,7 +163,14 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
         inputs.append({"question": question_text, "qid": qid, "concepts": [], "analogy_text": ""})
 
     # Run with bounded concurrency
+    total = len(inputs)
+    if total > 0:
+        print(f"  Processing {total} questions (concurrency={PAG_CONCURRENCY})...")
+    
     outputs = await graph.abatch(inputs, max_concurrency=PAG_CONCURRENCY)
+    
+    if total > 0:
+        print(f"  ✓ Completed all {total} questions")
 
     # Convert states to CSV rows
     rows_to_append: List[Dict[str, Any]] = []
@@ -181,10 +188,17 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
         # Extract row data using column mapping
         row_data = extract_row_data(src_row)
         
-        # Build choices using original row (build_choices expects pandas Series)
-        choices_text = build_choices(src_row)
+        # Build choices - use configured function or fallback to helper
+        build_choices_func = get_config("build_choices")
+        if build_choices_func:
+            try:
+                choices_text = build_choices_func(src_row)
+            except Exception:
+                choices_text = build_choices_from_row(src_row)
+        else:
+            choices_text = build_choices_from_row(src_row)
         
-        # Build output row
+        # Build output row - only include PAG fields (not other methods)
         output_row = build_output_row(
             qid=qid,
             model_name=model_name,
@@ -192,9 +206,7 @@ async def _run_pag_async(subject_df: pd.DataFrame, subject_name: str, generator_
             choices=choices_text,
             pag_concepts_json=concepts_json,
             pag_analogy_text=(analogy_text or "").strip(),
-            sag_concept="",
-            sag_analogy_text="",
-            hint_text="",
+            # Don't add empty fields for other methods - they'll be added when those methods run
         )
         rows_to_append.append(output_row)
 
