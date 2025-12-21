@@ -259,7 +259,6 @@ def build_output_row(
     from datetime import datetime
     
     row = {
-        "question_uid": qid,
         "generator_model": model_name,
         "created_at": datetime.utcnow().isoformat(),
     }
@@ -268,30 +267,39 @@ def build_output_row(
     original = src_row_data.get("_original_row", {})
     all_options = src_row_data.get("all_options", [])
     
-    # If we have all_options, we're using new format - preserve original columns
+    # If we have all_options, we're using new format - preserve ONLY new format columns
     if all_options:
-        # Preserve original column names from the source data
+        # Preserve original column names from the source data (new format only)
         for key in ["macro subject", "micro subject", "question", "options", "correct answer"]:
             if key in original:
                 row[key] = original[key]
     else:
         # Legacy format - use mapped column names
-        if "domain" in col_map and col_map["domain"]:
-            row[col_map["domain"]] = src_row_data.get("domain", "")
-        if "subdomain" in col_map and col_map["subdomain"]:
-            row[col_map["subdomain"]] = src_row_data.get("subdomain", "")
+        # Check if original row has legacy columns
+        has_legacy = any(k in original for k in ["High-level domain", "Subdomain", "Question", "Correct Answer"])
         
-        # Use legacy column names if available, otherwise use new ones
-        question_col = col_map.get("legacy_question", col_map.get("question", "Question"))
-        correct_col = col_map.get("legacy_correct_answer", col_map.get("correct_answer", "Correct Answer"))
-        row[question_col] = src_row_data.get("question", "")
-        row[correct_col] = src_row_data.get("correct_answer", "")
-        
-        # Add incorrect answers (for backward compatibility)
-        for i in range(1, 4):
-            incorrect_key = f"incorrect_answer_{i}"
-            legacy_key = col_map.get(f"legacy_incorrect_{i}", f"Incorrect Answer {i}")
-            row[legacy_key] = src_row_data.get(incorrect_key, "")
+        if has_legacy:
+            # Legacy format detected - use legacy column names
+            if "domain" in col_map and col_map["domain"]:
+                row[col_map["domain"]] = src_row_data.get("domain", "")
+            if "subdomain" in col_map and col_map["subdomain"]:
+                row[col_map["subdomain"]] = src_row_data.get("subdomain", "")
+            
+            question_col = col_map.get("legacy_question", col_map.get("question", "Question"))
+            correct_col = col_map.get("legacy_correct_answer", col_map.get("correct_answer", "Correct Answer"))
+            row[question_col] = src_row_data.get("question", "")
+            row[correct_col] = src_row_data.get("correct_answer", "")
+            
+            # Add incorrect answers (for backward compatibility)
+            for i in range(1, 4):
+                incorrect_key = f"incorrect_answer_{i}"
+                legacy_key = col_map.get(f"legacy_incorrect_{i}", f"Incorrect Answer {i}")
+                row[legacy_key] = src_row_data.get(incorrect_key, "")
+        else:
+            # No legacy columns in original - use new format column names
+            for key in ["macro subject", "micro subject", "question", "options", "correct answer"]:
+                if key in original:
+                    row[key] = original[key]
     
     # Add all extra fields (like choices, pag_concepts_json, etc.)
     # Only add fields that have non-empty values to avoid creating empty columns

@@ -18,7 +18,7 @@ from ..core.column_mapping import get_column_name, get_required_columns, extract
 from ..core.config import get_config
 
 # Configs
-PAG_CONCURRENCY = int(os.environ.get("PAG_CONCURRENCY", "4"))
+PAG_CONCURRENCY = int(os.environ.get("PAG_CONCURRENCY", "8"))
 
 
 # Schemas

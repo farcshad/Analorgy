@@ -12,7 +12,6 @@ def ensure_canonical_cols(df: pd.DataFrame) -> pd.DataFrame:
     """
     # Core required columns that should always exist
     core_cols = [
-        "question_uid",
         "generator_model",
         "created_at",
     ]
@@ -31,11 +30,12 @@ def ensure_canonical_cols(df: pd.DataFrame) -> pd.DataFrame:
 def safe_upsert_rows(subject_name: str, new_rows: List[Dict]):
     """
     Upsert logic:
-      - If a row exists with the same (question_uid, generator_model), update it.
+      - If a row exists with the same (question_text, generator_model), update it.
       - ELSE if a placeholder exists for the same question (generator_model == "" or NaN), update that row in-place
         and set its generator_model to the incoming one.
       - ELSE append as a new row.
-    Then we still dedupe by (question_uid, generator_model), keeping the last.
+    Then we still dedupe by (question_text, generator_model), keeping the last.
+    Matches based on question text, not question_uid.
     """
     SUBJECT_TO_FILENAME = get_config("SUBJECT_TO_FILENAME")
     if SUBJECT_TO_FILENAME is None:
@@ -47,9 +47,11 @@ def safe_upsert_rows(subject_name: str, new_rows: List[Dict]):
 
     if os.path.exists(out_path):
         current = pd.read_csv(out_path)
+        # Don't force canonical cols - just ensure core columns exist
         current = ensure_canonical_cols(current)
     else:
-        current = pd.DataFrame(columns=CANONICAL_COLS)
+        # Start with empty DataFrame - columns will be added as needed
+        current = pd.DataFrame()
 
     # Normalize generator_model empties for robust matching
     if "generator_model" not in current.columns:
@@ -57,36 +59,73 @@ def safe_upsert_rows(subject_name: str, new_rows: List[Dict]):
     current["generator_model"] = current["generator_model"].fillna("").astype(str)
 
     for _, new_row in incoming.iterrows():
-        qid = new_row["question_uid"]
-        model = str(new_row["generator_model"])
-
-        # 1) Exact match row?
-        mask_exact = (current["question_uid"] == qid) & (current["generator_model"] == model)
-        if mask_exact.any():
-            idx = current.index[mask_exact][0]
-            for c in CANONICAL_COLS:
-                if c in new_row.index:
-                    current.at[idx, c] = new_row[c]
+        # Find question column for matching (prefer new format, fallback to legacy)
+        question_col = None
+        for col in ["question", "Question"]:
+            if col in new_row.index and pd.notna(new_row.get(col, "")):
+                question_col = col
+                break
+        
+        if question_col is None:
+            print(f"⚠️  Warning: Cannot find question column in row, skipping")
             continue
-
-        # 2) Placeholder row for same question?
-        mask_placeholder = (current["question_uid"] == qid) & (current["generator_model"].astype(str).str.strip() == "")
-        if mask_placeholder.any():
-            idx = current.index[mask_placeholder][0]
-            for c in CANONICAL_COLS:
-                if c in new_row.index:
-                    current.at[idx, c] = new_row[c]
-            # ensure we set the model on the placeholder to the incoming model
-            current.at[idx, "generator_model"] = model
+        
+        question_text = str(new_row.get(question_col, "")).strip()
+        if not question_text:
+            print(f"⚠️  Warning: Row has empty question, skipping")
             continue
+        
+        model = str(new_row.get("generator_model", ""))
+
+        # Match based on question text, not question_uid
+        # 1) Exact match row? (same question text and generator_model)
+        if question_col in current.columns:
+            mask_exact = (current[question_col].astype(str).str.strip() == question_text) & (current["generator_model"] == model)
+            if mask_exact.any():
+                idx = current.index[mask_exact][0]
+                # Only update columns that exist in new_row (don't force all canonical cols)
+                for c in new_row.index:
+                    if pd.notna(new_row[c]) or c in ["generator_model", "created_at"]:
+                        current.at[idx, c] = new_row[c]
+                continue
+
+            # 2) Placeholder row for same question? (same question text but empty generator_model)
+            mask_placeholder = (current[question_col].astype(str).str.strip() == question_text) & (current["generator_model"].astype(str).str.strip() == "")
+            if mask_placeholder.any():
+                idx = current.index[mask_placeholder][0]
+                # Only update columns that exist in new_row (don't force all canonical cols)
+                for c in new_row.index:
+                    if pd.notna(new_row[c]) or c in ["generator_model", "created_at"]:
+                        current.at[idx, c] = new_row[c]
+                # ensure we set the model on the placeholder to the incoming model
+                current.at[idx, "generator_model"] = model
+                continue
 
         # 3) No match: append
         current = pd.concat([current, pd.DataFrame([new_row])], ignore_index=True)
 
-    # Final dedupe safety net
-    current = current.sort_values("created_at").drop_duplicates(
-        subset=["question_uid", "generator_model"], keep="last"
-    ).reset_index(drop=True)
+    # Final dedupe safety net - use question text for matching
+    question_col_for_dedup = None
+    for col in ["question", "Question"]:
+        if col in current.columns:
+            question_col_for_dedup = col
+            break
+    
+    if question_col_for_dedup and "generator_model" in current.columns:
+        if "created_at" in current.columns:
+            current = current.sort_values("created_at")
+        current = current.drop_duplicates(
+            subset=[question_col_for_dedup, "generator_model"], keep="last"
+        ).reset_index(drop=True)
+    
+    # Remove rows that are completely empty (no question data)
+    # A valid row should have at least one of the question columns
+    question_cols = ["question", "Question", "macro subject", "micro subject"]
+    has_question_cols = [col for col in question_cols if col in current.columns]
+    if has_question_cols:
+        # Keep rows that have question data
+        mask = current[has_question_cols[0]].notna()
+        current = current[mask].reset_index(drop=True)
 
     current = ensure_canonical_cols(current)
     current.to_csv(out_path, index=False, encoding="utf-8")

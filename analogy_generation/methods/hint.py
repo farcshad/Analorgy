@@ -17,7 +17,7 @@ from ..core.config import get_config
 from ..core.column_mapping import extract_row_data, build_output_row, build_choices_from_row
 
 # Configs
-HINT_CONCURRENCY = int(os.environ.get("HINT_CONCURRENCY", "4"))
+HINT_CONCURRENCY = int(os.environ.get("HINT_CONCURRENCY", "8"))
 
 
 # Schema
@@ -133,7 +133,7 @@ async def _run_hint_async(subject_df: pd.DataFrame, subject_name: str, generator
         qid = question_uid(row_data["question"])
         qids.append(qid)
         exist = lookup_existing_fields(
-            subject_name, qid, generator_model,
+            subject_name, row_data["question"], generator_model,
             ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text", "hint_text"]
         )
         existing_fields.append(exist)

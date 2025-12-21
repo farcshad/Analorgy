@@ -19,7 +19,7 @@ from ..core.column_mapping import extract_row_data, build_output_row, build_choi
 from .pag import _extract_concepts  # Reuse concept extraction from PAG
 
 # Configs
-MCSAG_CONCURRENCY = int(os.environ.get("MCSAG_CONCURRENCY", "4"))
+MCSAG_CONCURRENCY = int(os.environ.get("MCSAG_CONCURRENCY", "8"))
 
 
 # Schemas
@@ -167,8 +167,10 @@ async def _run_mcsag_async(subject_df: pd.DataFrame, subject_name: str, generato
         concepts = out.get("concepts", []) if isinstance(out, dict) else []
         analogies_text = out.get("analogies_text", "") if isinstance(out, dict) else ""
 
+        # Extract row data to get question text
+        row_data = extract_row_data(src_row)
         existing = lookup_existing_fields(
-            subject_name, qid, generator_model,
+            subject_name, row_data["question"], generator_model,
             [
                 "pag_concepts_json", "pag_analogy_text",
                 "sag_concept", "sag_analogy_text",

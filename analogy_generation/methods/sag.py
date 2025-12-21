@@ -18,7 +18,7 @@ from ..core.config import get_config
 from ..core.column_mapping import extract_row_data, build_output_row, build_choices_from_row, get_required_columns
 
 # Configs
-SAG_CONCURRENCY = int(os.environ.get("SAG_CONCURRENCY", "4"))
+SAG_CONCURRENCY = int(os.environ.get("SAG_CONCURRENCY", "8"))
 
 
 # Schemas
@@ -140,14 +140,14 @@ async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_
         sag_concept = (out.get("concept", "") if isinstance(out, dict) else "").strip()
         sag_analogy_text = (out.get("analogy_text", "") if isinstance(out, dict) else "").strip()
 
-        # Preserve existing fields (esp. PAG) so we don't overwrite with blanks
-        existing = lookup_existing_fields(
-            subject_name, qid, generator_model,
-            ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text", "hint_text"]
-        )
-
         # Extract row data using column mapping
         row_data = extract_row_data(src_row)
+        
+        # Preserve existing fields (esp. PAG) so we don't overwrite with blanks
+        existing = lookup_existing_fields(
+            subject_name, row_data["question"], generator_model,
+            ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text", "hint_text"]
+        )
         
         # Build choices - use configured function or fallback to helper
         build_choices_func = get_config("build_choices")
