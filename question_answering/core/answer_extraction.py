@@ -5,7 +5,7 @@ import pandas as pd
 
 # Regex patterns for answer extraction
 _FINAL_ANSWER_TAG = re.compile(r"final\s*answer", re.IGNORECASE)
-_OPTION_LINE = re.compile(r"^\s*[ABCD][\)\.\:\-]\s+", re.IGNORECASE | re.MULTILINE)
+_OPTION_LINE = re.compile(r"^\s*[A-Z][\)\.\:\-]\s+", re.IGNORECASE | re.MULTILINE)
 
 
 def _extract_from_final_answer_zone(text: str) -> Optional[str]:
@@ -17,14 +17,14 @@ def _extract_from_final_answer_zone(text: str) -> Optional[str]:
         return None
     tail = text[tags[-1].end():][:600]  # window after the last tag
     patterns = [
-        r"\(\s*[ABCD](?:\s*/\s*[ABCD]){1,3}\s*\)\s*[:\-–—]?\s*([ABCD])\b",  # (A/B/C/D): B
-        r"[:\-–—\s]*\(?\s*([ABCD])\s*\)?\b",                                # : B  or (B)
+        r"\(\s*[A-Z](?:\s*/\s*[A-Z]){1,3}\s*\)\s*[:\-–—]?\s*([A-Z])\b",  # (A/B/C/D): B
+        r"[:\-–—\s]*\(?\s*([A-Z])\s*\)?\b",                                # : B  or (B)
     ]
     for p in patterns:
         m = re.search(p, tail, flags=re.IGNORECASE | re.DOTALL)
         if m:
             return m.group(1).lower()
-    m = re.search(r"\b([ABCD])\b", tail, flags=re.IGNORECASE)
+    m = re.search(r"\b([A-Z])\b", tail, flags=re.IGNORECASE)
     return m.group(1).lower() if m else None
 
 
@@ -37,8 +37,8 @@ def _extract_from_leading_option_line(text: str) -> Optional[str]:
         s = line.strip()
         if not s:
             continue
-        # Accept: "A)", "B:", "C -", "D.", and also just "A"
-        m = re.match(r"^([ABCD])(?:[\)\.\:\-–—]\s*|\s*$)", s, flags=re.IGNORECASE)
+        # Accept: "A)", "B:", "C -", "D.", etc., and also just "A" (or any letter A-Z)
+        m = re.match(r"^([A-Z])(?:[\)\.\:\-–—]\s*|\s*$)", s, flags=re.IGNORECASE)
         if m:
             return m.group(1).lower()
         break
@@ -49,13 +49,13 @@ def extract_final_letter(text: Union[str, float, int, None]) -> str:
     """
     Extract final answer letter from model output.
     
-    Returns 'a'|'b'|'c'|'d' if confidently found, else 'n'.
+    Returns a lowercase letter ('a' through 'z') if confidently found, else 'n'.
     
     Args:
         text: Raw model output text
         
     Returns:
-        Lowercase letter ('a', 'b', 'c', 'd') or 'n' if not found
+        Lowercase letter ('a' through 'z') or 'n' if not found
     """
     if text is None or (isinstance(text, float) and pd.isna(text)):
         return "n"
@@ -73,7 +73,7 @@ def extract_final_letter(text: Union[str, float, int, None]) -> str:
     
     # Fallback: find any option letters
     if _OPTION_LINE.search(s):
-        matches = re.findall(r"\b([ABCD])\b", s, flags=re.IGNORECASE)
+        matches = re.findall(r"\b([A-Z])\b", s, flags=re.IGNORECASE)
         if matches:
             return matches[-1].lower()
     
