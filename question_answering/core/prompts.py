@@ -38,42 +38,30 @@ Answer:""".strip()
     else:
         prompt = prompt_text
     
-    # Retry logic: keep retrying until we get a non-empty response
-    max_retries = 10
-    for attempt in range(max_retries):
-        # Use the model instance as-is (max_tokens should be set when model is created)
-        # Just invoke with the prompt - don't create temporary models
-        resp = model.invoke(prompt)
-        
-        # Extract content from response
-        content = ""
-        if hasattr(resp, "content"):
-            content = str(resp.content) if resp.content else ""
-        elif hasattr(resp, "text"):
-            content = str(resp.text) if resp.text else ""
-        elif isinstance(resp, str):
-            content = resp
-        else:
-            # Try to convert to string
-            content = str(resp)
-        
-        content = content.strip()
-        
-        # If we got a non-empty response, return it
-        if content:
-            if attempt > 0:
-                print(f"✓ Got non-empty response after {attempt + 1} attempts")
-            return content
-        
-        # If empty, print warning and retry
-        if attempt < max_retries - 1:
-            print(f"⚠️  Empty response (attempt {attempt + 1}/{max_retries}), retrying...")
-        else:
-            print(f"⚠️  WARNING: Still empty after {max_retries} attempts! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
-            if hasattr(resp, "__dict__"):
-                print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    # Use the model instance as-is (max_tokens should be set when model is created)
+    # Just invoke with the prompt - don't create temporary models
+    resp = model.invoke(prompt)
     
-    # Return empty string if all retries failed (shouldn't happen, but safety)
+    # Extract content from response
+    content = ""
+    if hasattr(resp, "content"):
+        content = str(resp.content) if resp.content else ""
+    elif hasattr(resp, "text"):
+        content = str(resp.text) if resp.text else ""
+    elif isinstance(resp, str):
+        content = resp
+    else:
+        # Try to convert to string
+        content = str(resp)
+    
+    content = content.strip()
+    
+    # Debug: print if empty
+    if not content:
+        print(f"⚠️  DEBUG: Empty response! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
+        if hasattr(resp, "__dict__"):
+            print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    
     return content
 
 
@@ -117,42 +105,30 @@ Answer:""".strip()
     else:
         prompt = prompt_text
     
-    # Retry logic: keep retrying until we get a non-empty response
-    max_retries = 10
-    for attempt in range(max_retries):
-        # Use the model instance as-is (max_tokens should be set when model is created)
-        # Just invoke with the prompt - don't create temporary models
-        resp = model.invoke(prompt)
-        
-        # Extract content from response
-        content = ""
-        if hasattr(resp, "content"):
-            content = str(resp.content) if resp.content else ""
-        elif hasattr(resp, "text"):
-            content = str(resp.text) if resp.text else ""
-        elif isinstance(resp, str):
-            content = resp
-        else:
-            # Try to convert to string
-            content = str(resp)
-        
-        content = content.strip()
-        
-        # If we got a non-empty response, return it
-        if content:
-            if attempt > 0:
-                print(f"✓ Got non-empty response after {attempt + 1} attempts")
-            return content
-        
-        # If empty, print warning and retry
-        if attempt < max_retries - 1:
-            print(f"⚠️  Empty response (attempt {attempt + 1}/{max_retries}), retrying...")
-        else:
-            print(f"⚠️  WARNING: Still empty after {max_retries} attempts! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
-            if hasattr(resp, "__dict__"):
-                print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    # Use the model instance as-is (max_tokens should be set when model is created)
+    # Just invoke with the prompt - don't create temporary models
+    resp = model.invoke(prompt)
     
-    # Return empty string if all retries failed (shouldn't happen, but safety)
+    # Extract content from response
+    content = ""
+    if hasattr(resp, "content"):
+        content = str(resp.content) if resp.content else ""
+    elif hasattr(resp, "text"):
+        content = str(resp.text) if resp.text else ""
+    elif isinstance(resp, str):
+        content = resp
+    else:
+        # Try to convert to string
+        content = str(resp)
+    
+    content = content.strip()
+    
+    # Debug: print if empty
+    if not content:
+        print(f"⚠️  DEBUG: Empty response! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
+        if hasattr(resp, "__dict__"):
+            print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    
     return content
 
 
@@ -196,41 +172,29 @@ Answer:""".strip()
     else:
         prompt = prompt_text
     
-    # Retry logic: keep retrying until we get a non-empty response
-    max_retries = 10
-    for attempt in range(max_retries):
-        # Use the model instance as-is (max_tokens should be set when model is created)
-        # Just invoke with the prompt - don't create temporary models
-        resp = model.invoke(prompt)
-        
-        # Extract content from response
-        content = ""
-        if hasattr(resp, "content"):
-            content = str(resp.content) if resp.content else ""
-        elif hasattr(resp, "text"):
-            content = str(resp.text) if resp.text else ""
-        elif isinstance(resp, str):
-            content = resp
-        else:
-            # Try to convert to string
-            content = str(resp)
-        
-        content = content.strip()
-        
-        # If we got a non-empty response, return it
-        if content:
-            if attempt > 0:
-                print(f"✓ Got non-empty response after {attempt + 1} attempts")
-            return content
-        
-        # If empty, print warning and retry
-        if attempt < max_retries - 1:
-            print(f"⚠️  Empty response (attempt {attempt + 1}/{max_retries}), retrying...")
-        else:
-            print(f"⚠️  WARNING: Still empty after {max_retries} attempts! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
-            if hasattr(resp, "__dict__"):
-                print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    # Use the model instance as-is (max_tokens should be set when model is created)
+    # Just invoke with the prompt - don't create temporary models
+    resp = model.invoke(prompt)
     
-    # Return empty string if all retries failed (shouldn't happen, but safety)
+    # Extract content from response
+    content = ""
+    if hasattr(resp, "content"):
+        content = str(resp.content) if resp.content else ""
+    elif hasattr(resp, "text"):
+        content = str(resp.text) if resp.text else ""
+    elif isinstance(resp, str):
+        content = resp
+    else:
+        # Try to convert to string
+        content = str(resp)
+    
+    content = content.strip()
+    
+    # Debug: print if empty
+    if not content:
+        print(f"⚠️  DEBUG: Empty response! Response type: {type(resp)}, attributes: {[a for a in dir(resp) if not a.startswith('_')]}")
+        if hasattr(resp, "__dict__"):
+            print(f"⚠️  DEBUG: Response dict: {resp.__dict__}")
+    
     return content
 
