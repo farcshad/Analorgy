@@ -18,7 +18,7 @@ def answer_without_analogy(model: BaseChatModel, question: str, choices: str) ->
     from langchain_core.messages import HumanMessage
     from langchain_openai import ChatOpenAI
 
-    prompt_text = f"""You are answering a multiple-choice question. You must respond with ONLY a single letter: A, B, C, or D.
+    prompt_text = f"""You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
 
 Question:
 {question}
@@ -26,7 +26,9 @@ Question:
 Choices:
 {choices}
 
-IMPORTANT: Respond with ONLY the letter (A, B, C, or D). Do not include any explanation, reasoning, or additional text. Just the letter.
+IMPORTANT: Respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
+For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
+Do not include any explanation or reasoning, just the letter and the text of your chosen option.
 
 Answer:""".strip()
     
@@ -80,7 +82,7 @@ def answer_with_analogy(model: BaseChatModel, question: str, choices: str, analo
     from langchain_core.messages import HumanMessage
     from langchain_openai import ChatOpenAI
 
-    prompt_text = f"""You are answering a multiple-choice question. You must respond with ONLY a single letter: A, B, C, or D.
+    prompt_text = f"""You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
 
 Question:
 {question}
@@ -91,7 +93,9 @@ Choices:
 Analogy/Explanation:
 {analogy}
 
-Use the analogy to help you choose the correct answer. Then respond with ONLY the letter (A, B, C, or D). Do not include any explanation, reasoning, or additional text. Just the letter.
+Use the analogy to help you choose the correct answer. Then respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
+For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
+Do not include any explanation or reasoning, just the letter and the text of your chosen option.
 
 Answer:""".strip()
     
@@ -145,7 +149,7 @@ def answer_with_hint(model: BaseChatModel, question: str, choices: str, hint_tex
     from langchain_core.messages import HumanMessage
     from langchain_openai import ChatOpenAI
 
-    prompt_text = f"""You are answering a multiple-choice question. You must respond with ONLY a single letter: A, B, C, or D.
+    prompt_text = f"""You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
 
 Question:
 {question}
@@ -156,7 +160,9 @@ Choices:
 Hint:
 {hint_text}
 
-Use the hint to help you choose the correct answer. Then respond with ONLY the letter (A, B, C, or D). Do not include any explanation, reasoning, or additional text. Just the letter.
+Use the hint to help you choose the correct answer. Then respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
+For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
+Do not include any explanation or reasoning, just the letter and the text of your chosen option.
 
 Answer:""".strip()
     
