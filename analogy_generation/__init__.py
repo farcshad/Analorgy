@@ -68,6 +68,8 @@ from .wrappers import (
     generate_lsag,
     generate_all_async,
     generate_all,
+    generate_analogies_async,
+    generate_analogies,
 )
 
 from .archiver import (
@@ -110,6 +112,8 @@ __all__ = [
     "generate_lsag",
     "generate_all_async",
     "generate_all",
+    "generate_analogies_async",
+    "generate_analogies",
     # Archiver
     "build_full_corpus_manifest",
     "write_full_corpus_zip",
