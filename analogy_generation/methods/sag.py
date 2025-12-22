@@ -35,6 +35,31 @@ class SAGAnalogy(BaseModel):
 
 # This is the scientific question:
 # {question}
+
+
+
+#Given one scientific concept, you should use another concept as an analogy to explain this concept. Moreover, you should use other concepts that are related to these two concept to explain the analogy:
+
+# Example:
+# Concept: Thermal Equilibrium
+# Analogy: Thermal Equilibrium can be analogous to a Balancing Scale
+
+# Hot and cold objects correspond to weights on a scale: Just as a hot object and a cold object interact to reach thermal equilibrium, weights on a scale interact to reach a balanced state. The hot object, like a heavier weight, has an excess (of heat or weight) that it transfers to the cold object or lighter weight.
+
+# Heat transfer corresponds to weight redistribution: In thermal equilibrium, heat transfers from the hot object to the cold object until they reach the same temperature. Similarly, on a balancing scale, weight redistributes from the heavier side to the lighter side until they reach the same level.
+
+# The point of equilibrium corresponds to the balance point on a scale: In thermal equilibrium, the point of equilibrium is when both objects reach the same temperature. On a balancing scale, the balance point is reached when both sides of the scale are at the same level, indicating that the weights are equal.
+
+# The cessation of heat flow corresponds to the stillness of the scale: Once thermal equilibrium is reached, there is no more heat flow because there's no temperature difference to drive it. Similarly, once a scale is balanced, there is no more movement because there's no weight difference to drive it.
+
+# Concept: {concept}
+# Analogy:
+
+# Rules:
+# - No equations, numbers, or the final answer.
+# - THE MOST IMPORTANT RULE: DO NOT REVEAL THE ANSWER IN THE ANALOGY.
+# - DO NOT REVEAL THE ANSWER IN THE ANALOGY.
+
 #Exactly the same as SCUA
 single_concept_extraction_prompt = """
 Given a scientific question , you should show the key scientific concept related to this scientific question . This is a scientific question :
@@ -47,28 +72,16 @@ Return your output in JSON that fits this schema:
 
 sag_analogy_prompt = """
 
-Given one scientific concept, you should use another concept as an analogy to explain this concept. Moreover, you should use other concepts that are related to these two concept to explain the analogy:
+Please use an analogy with no more than 100 words to explain the scientific concept:
 
 Example:
+
 Concept: Thermal Equilibrium
-Analogy: Thermal Equilibrium can be analogous to a Balancing Scale
-
-Hot and cold objects correspond to weights on a scale: Just as a hot object and a cold object interact to reach thermal equilibrium, weights on a scale interact to reach a balanced state. The hot object, like a heavier weight, has an excess (of heat or weight) that it transfers to the cold object or lighter weight.
-
-Heat transfer corresponds to weight redistribution: In thermal equilibrium, heat transfers from the hot object to the cold object until they reach the same temperature. Similarly, on a balancing scale, weight redistributes from the heavier side to the lighter side until they reach the same level.
-
-The point of equilibrium corresponds to the balance point on a scale: In thermal equilibrium, the point of equilibrium is when both objects reach the same temperature. On a balancing scale, the balance point is reached when both sides of the scale are at the same level, indicating that the weights are equal.
-
-The cessation of heat flow corresponds to the stillness of the scale: Once thermal equilibrium is reached, there is no more heat flow because there's no temperature difference to drive it. Similarly, once a scale is balanced, there is no more movement because there's no weight difference to drive it.
+Analogy: Imagine you're making a cup of hot chocolate on a cold winter day. You heat up the milk on the stove until it's steaming hot, then you pour it into your favorite mug that's been sitting at room temperature. When you first pour the hot milk into the mug, there's a big temperature difference between the two – the milk is hot, and the mug is relatively cold. But if you wait a few minutes before taking a sip, you'll notice that the mug has warmed up, and the milk has cooled down a bit. This is because heat has transferred from the hot milk to the cooler mug until they've reached a point where they're the same temperature. This is thermal equilibrium. Just like the hot milk and the mug, when two objects at different temperatures come into contact, heat will always flow from the hotter object to the cooler one. This continues until they reach thermal equilibrium, or the same temperature. Once they're at the same temperature, there's no more heat flow because there's no temperature difference to drive it.
 
 Concept: {concept}
 Analogy:
 
-Rules:
-- No equations, numbers, or the final answer.
-- THE MOST IMPORTANT RULE: DO NOT REVEAL THE ANSWER IN THE ANALOGY.
-- DO NOT REVEAL THE ANSWER IN THE ANALOGY.
-Concept: {concept}
 
 Return ONLY valid JSON for this schema:
 {format_instructions}
