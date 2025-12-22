@@ -31,24 +31,41 @@ class SAGAnalogy(BaseModel):
 
 
 # Prompts
-single_concept_extraction_prompt = """
-Given a scientific question, identify the single **most central** scientific concept needed to answer it.
+# Given a scientific question, identify the single **most central** scientific concept needed to answer it.
 
-This is the scientific question:
+# This is the scientific question:
+# {question}
+#Exactly the same as SCUA
+single_concept_extraction_prompt = """
+Given a scientific question , you should show the key scientific concept related to this scientific question . This is a scientific question :
 {question}
+The key scientific concept:
 
 Return your output in JSON that fits this schema:
 {format_instructions}
 """.strip()
 
 sag_analogy_prompt = """
-Write an analogy that explains the concept to a student at a high level.
+
+Given one scientific concept, you should use another concept as an analogy to explain this concept. Moreover, you should use other concepts that are related to these two concept to explain the analogy:
+
+Example:
+Concept: Thermal Equilibrium
+Analogy: Thermal Equilibrium can be analogous to a Balancing Scale
+
+Hot and cold objects correspond to weights on a scale: Just as a hot object and a cold object interact to reach thermal equilibrium, weights on a scale interact to reach a balanced state. The hot object, like a heavier weight, has an excess (of heat or weight) that it transfers to the cold object or lighter weight.
+
+Heat transfer corresponds to weight redistribution: In thermal equilibrium, heat transfers from the hot object to the cold object until they reach the same temperature. Similarly, on a balancing scale, weight redistributes from the heavier side to the lighter side until they reach the same level.
+
+The point of equilibrium corresponds to the balance point on a scale: In thermal equilibrium, the point of equilibrium is when both objects reach the same temperature. On a balancing scale, the balance point is reached when both sides of the scale are at the same level, indicating that the weights are equal.
+
+The cessation of heat flow corresponds to the stillness of the scale: Once thermal equilibrium is reached, there is no more heat flow because there's no temperature difference to drive it. Similarly, once a scale is balanced, there is no more movement because there's no weight difference to drive it.
+
+Concept: {concept}
+Analogy:
 
 Rules:
-- Keep it concise (≤ 150 words).
 - No equations, numbers, or the final answer.
-- Do not name other scientific terms beyond the given concept.
-- Focus on intuition and the *method* one would use.
 - THE MOST IMPORTANT RULE: DO NOT REVEAL THE ANSWER IN THE ANALOGY.
 - DO NOT REVEAL THE ANSWER IN THE ANALOGY.
 Concept: {concept}
