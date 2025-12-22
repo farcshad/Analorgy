@@ -5,7 +5,7 @@ import pandas as pd
 
 from .core.answer_extraction import extract_final_letter
 from .core.accuracy import append_accuracy_row
-from .core.csv_utils import ANSWER_COLS, ensure_answer_cols
+from .core.csv_utils import ensure_answer_cols
 from analogy_generation.core.config import get_config
 
 

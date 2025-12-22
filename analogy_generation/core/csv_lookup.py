@@ -24,7 +24,7 @@ def lookup_existing_fields(subject_name: str, question_text: str, model_name: st
     df = pd.read_csv(out_path)
     if "generator_model" not in df.columns:
         df["generator_model"] = ""
-    
+
     # Find question column for matching (prefer new format, fallback to legacy)
     question_col = None
     for col in ["question", "Question"]:

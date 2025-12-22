@@ -116,7 +116,7 @@ def safe_upsert_rows(subject_name: str, new_rows: List[Dict]):
             current = current.sort_values("created_at")
         current = current.drop_duplicates(
             subset=[question_col_for_dedup, "generator_model"], keep="last"
-        ).reset_index(drop=True)
+    ).reset_index(drop=True)
     
     # Remove rows that are completely empty (no question data)
     # A valid row should have at least one of the question columns

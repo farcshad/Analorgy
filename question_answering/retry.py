@@ -3,6 +3,7 @@ import os
 from typing import Set, Dict
 import pandas as pd
 from analogy_generation.core.config import get_config
+from analogy_generation.core.column_mapping import get_column_name
 from .core.csv_utils import answers_csv_path, sanitize_model_name
 
 

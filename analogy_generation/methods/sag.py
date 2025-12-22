@@ -142,13 +142,13 @@ async def _run_sag_async(subject_df: pd.DataFrame, subject_name: str, generator_
 
         # Extract row data using column mapping
         row_data = extract_row_data(src_row)
-        
+
         # Preserve existing fields (esp. PAG) so we don't overwrite with blanks
         existing = lookup_existing_fields(
             subject_name, row_data["question"], generator_model,
             ["pag_concepts_json", "pag_analogy_text", "sag_concept", "sag_analogy_text", "hint_text"]
         )
-        
+
         # Build choices - use configured function or fallback to helper
         build_choices_func = get_config("build_choices")
         if build_choices_func:

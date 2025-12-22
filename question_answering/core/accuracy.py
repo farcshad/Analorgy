@@ -45,13 +45,21 @@ def append_accuracy_row(df: pd.DataFrame, pred_cols: List[str], correct_letter: 
             acc_values[col] = ""  # keep other columns blank
 
     # Try to label the row for readability
-    if "Question" in df.columns:
-        acc_values["Question"] = "accuracy"
-    else:
-        # If no 'Question', try to put a label in the first column
-        first_col = df.columns[0]
-        if first_col not in pred_cols:  # don't overwrite a pred col value
-            acc_values[first_col] = "accuracy"
+    # Try common question column names (new and legacy formats)
+    question_cols = ["question", "Question", "High-level domain", "macro subject"]
+    labeled = False
+    for qcol in question_cols:
+        if qcol in df.columns and qcol not in pred_cols:
+            acc_values[qcol] = "accuracy"
+            labeled = True
+            break
+    
+    if not labeled:
+        # If no question column found, try to put a label in the first non-pred column
+        for col in df.columns:
+            if col not in pred_cols:
+                acc_values[col] = "accuracy"
+                break
 
     # Append the row
     df_out = pd.concat([df, pd.DataFrame([acc_values], columns=df.columns)], ignore_index=True)

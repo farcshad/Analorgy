@@ -4,20 +4,12 @@ from typing import List, Dict, Any
 import pandas as pd
 from analogy_generation.core.config import get_config
 
-
-# Answer CSV column order
-ANSWER_COLS = [
+# Core answer columns (always present)
+CORE_ANSWER_COLS = [
     "question_uid",
     "student_model",
     "generator_model",
     "created_at",
-    "High-level domain",
-    "Subdomain",
-    "Question",
-    "Correct Answer",
-    "Incorrect Answer 1",
-    "Incorrect Answer 2",
-    "Incorrect Answer 3",
     "choices",
     # Context echoes for provenance
     "pag_concepts_json",
@@ -44,6 +36,29 @@ ANSWER_COLS = [
     "final_answer_lsag",
 ]
 
+# Legacy column names (for backward compatibility)
+LEGACY_DATA_COLS = [
+    "High-level domain",
+    "Subdomain",
+    "Question",
+    "Correct Answer",
+    "Incorrect Answer 1",
+    "Incorrect Answer 2",
+    "Incorrect Answer 3",
+]
+
+# New format column names
+NEW_DATA_COLS = [
+    "macro subject",
+    "micro subject",
+    "question",
+    "correct answer",
+    "options",
+]
+
+# Combined list for reference (but we'll be flexible)
+ANSWER_COLS = CORE_ANSWER_COLS + LEGACY_DATA_COLS + NEW_DATA_COLS
+
 
 def sanitize_model_name(name: str) -> str:
     """Sanitize model name for use in filenames."""
@@ -59,20 +74,27 @@ def answers_csv_path(student_model: str, subject_name: str) -> str:
 
 
 def ensure_answer_cols(df: pd.DataFrame) -> pd.DataFrame:
-    """Ensure DataFrame has all answer columns in the right order."""
-    for c in ANSWER_COLS:
+    """
+    Ensure DataFrame has all core answer columns.
+    Preserves all existing columns (including flexible data format columns).
+    """
+    # Ensure core columns exist
+    for c in CORE_ANSWER_COLS:
         if c not in df.columns:
             df[c] = ""
-    # Reorder to match canonical order
-    existing_cols = [c for c in ANSWER_COLS if c in df.columns]
-    extra_cols = [c for c in df.columns if c not in ANSWER_COLS]
-    return df[existing_cols + extra_cols]
+    
+    # Reorder: core columns first, then data columns, then any extras
+    core_cols = [c for c in CORE_ANSWER_COLS if c in df.columns]
+    data_cols = [c for c in df.columns if c not in CORE_ANSWER_COLS]
+    
+    return df[core_cols + data_cols]
 
 
 def safe_upsert_answers(subject_name: str, student_model: str, new_rows: List[Dict[str, Any]]):
     """
     Upsert answer rows into the answers CSV.
     Deduplicates by (question_uid, generator_model, student_model), keeping the last.
+    Supports flexible column structures (new and legacy formats).
     """
     out_path = answers_csv_path(student_model, subject_name)
     inc = pd.DataFrame(new_rows)
@@ -82,27 +104,47 @@ def safe_upsert_answers(subject_name: str, student_model: str, new_rows: List[Di
         cur = pd.read_csv(out_path)
         cur = ensure_answer_cols(cur)
     else:
-        cur = pd.DataFrame(columns=ANSWER_COLS)
+        cur = pd.DataFrame()
 
-    for col in ["generator_model", "student_model"]:
+    # Ensure required columns exist
+    for col in ["generator_model", "student_model", "question_uid"]:
         if col not in cur.columns:
             cur[col] = ""
         cur[col] = cur[col].fillna("").astype(str)
+    
+    for col in ["generator_model", "student_model", "question_uid"]:
+        if col not in inc.columns:
+            inc[col] = ""
+        inc[col] = inc[col].fillna("").astype(str)
 
+    # Match by question_uid, generator_model, and student_model
     for _, nr in inc.iterrows():
-        qid = nr["question_uid"]
-        g = str(nr["generator_model"])
-        s = str(nr["student_model"])
-        mask = (cur["question_uid"] == qid) & (cur["generator_model"] == g) & (cur["student_model"] == s)
+        qid = str(nr.get("question_uid", "")).strip()
+        g = str(nr.get("generator_model", "")).strip()
+        s = str(nr.get("student_model", "")).strip()
+        
+        if not qid or not g or not s:
+            # Skip rows without required matching fields
+            continue
+        
+        mask = (
+            (cur["question_uid"].astype(str).str.strip() == qid) &
+            (cur["generator_model"].astype(str).str.strip() == g) &
+            (cur["student_model"].astype(str).str.strip() == s)
+        )
+        
         if mask.any():
             idx = cur.index[mask][0]
-            for c in ANSWER_COLS:
-                if c in nr.index:
+            # Update existing row - only update if new value is non-empty
+            for c in nr.index:
+                if pd.notna(nr[c]) and str(nr[c]).strip():
                     cur.at[idx, c] = nr[c]
         else:
+            # Add new row
             cur = pd.concat([cur, pd.DataFrame([nr])], ignore_index=True)
 
-    cur = cur.sort_values("created_at").drop_duplicates(
+    # Remove duplicates
+    cur = cur.sort_values("created_at", na_position="last").drop_duplicates(
         subset=["question_uid", "generator_model", "student_model"], keep="last"
     ).reset_index(drop=True)
 

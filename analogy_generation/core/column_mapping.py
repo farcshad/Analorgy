@@ -231,9 +231,9 @@ def extract_row_data(row, col_map: Optional[Dict[str, str]] = None) -> Dict[str,
             "all_options": [],  # Not available in legacy format
             "domain": row.get(legacy_domain, ""),
             "subdomain": row.get(legacy_subdomain, ""),
-            # Also preserve all original columns
-            "_original_row": row.to_dict() if hasattr(row, "to_dict") else dict(row),
-        }
+        # Also preserve all original columns
+        "_original_row": row.to_dict() if hasattr(row, "to_dict") else dict(row),
+    }
 
 
 def build_output_row(
