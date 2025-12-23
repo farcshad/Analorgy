@@ -1,7 +1,122 @@
 """Accuracy calculation utilities."""
 from typing import Dict, List, Optional, Tuple
 import pandas as pd
+import json
 from question_answering.core.accuracy import compute_accuracy_series
+from analogy_generation.core.column_mapping import parse_options_json
+
+
+def _index_to_letter(index: int) -> Optional[str]:
+    """
+    Convert an index (0-based) to a letter (A=0, B=1, ..., Z=25).
+    
+    Args:
+        index: 0-based index
+        
+    Returns:
+        Lowercase letter ('a' through 'z') or None if index is out of range
+    """
+    if index < 0 or index > 25:
+        return None
+    return chr(ord('a') + index)
+
+
+def _get_correct_answer_letter(row: pd.Series, correct_answer_column: str) -> Optional[str]:
+    """
+    Extract the correct answer letter from a row by matching the correct answer text
+    with the options/choices.
+    
+    Supports both new format (options JSON + correct answer) and legacy format
+    (separate answer columns).
+    
+    Args:
+        row: DataFrame row (pandas Series)
+        correct_answer_column: Column name with correct answer text
+        
+    Returns:
+        Lowercase letter ('a' through 'z') or None if not found
+    """
+    # Get correct answer text
+    correct_text = str(row.get(correct_answer_column, "")).strip()
+    if not correct_text or pd.isna(row.get(correct_answer_column)) or correct_text == "":
+        return None
+    
+    # Try new format: options JSON array
+    if "options" in row.index:
+        options_str = row.get("options", "")
+        if options_str and not pd.isna(options_str):
+            options_list = parse_options_json(options_str)
+            if options_list:
+                # Find which option matches the correct answer text
+                for idx, option_text in enumerate(options_list):
+                    option_text_clean = str(option_text).strip()
+                    # Try exact match first
+                    if option_text_clean == correct_text:
+                        return _index_to_letter(idx)
+                    # Try case-insensitive match
+                    if option_text_clean.lower() == correct_text.lower():
+                        return _index_to_letter(idx)
+                    # Try substring match (in case of whitespace differences)
+                    if correct_text in option_text_clean or option_text_clean in correct_text:
+                        return _index_to_letter(idx)
+    
+    # Try choices column (pipe-separated)
+    if "choices" in row.index:
+        choices_str = str(row.get("choices", "")).strip()
+        if choices_str and choices_str != "":
+            # Split by pipe separator (with spaces: " | ")
+            # Also handle cases without spaces: "|"
+            if " | " in choices_str:
+                choices_list = [c.strip() for c in choices_str.split(" | ")]
+            else:
+                choices_list = [c.strip() for c in choices_str.split("|")]
+            if choices_list:
+                # Find which choice matches the correct answer text
+                for idx, choice_text in enumerate(choices_list):
+                    choice_text_clean = choice_text.strip()
+                    # Try exact match first
+                    if choice_text_clean == correct_text:
+                        return _index_to_letter(idx)
+                    # Try case-insensitive match
+                    if choice_text_clean.lower() == correct_text.lower():
+                        return _index_to_letter(idx)
+                    # Try substring match
+                    if correct_text in choice_text_clean or choice_text_clean in correct_text:
+                        return _index_to_letter(idx)
+    
+    # Try legacy format: separate answer columns
+    # Assumes order: Correct Answer = A, Incorrect Answer 1 = B, etc.
+    legacy_columns = [
+        "Correct Answer",
+        "Incorrect Answer 1",
+        "Incorrect Answer 2",
+        "Incorrect Answer 3",
+    ]
+    
+    # Also try lowercase versions
+    legacy_columns_lower = [
+        "correct answer",
+        "incorrect answer 1",
+        "incorrect answer 2",
+        "incorrect answer 3",
+    ]
+    
+    all_legacy_cols = legacy_columns + legacy_columns_lower
+    
+    for idx, col_name in enumerate(legacy_columns):
+        if col_name in row.index:
+            answer_text = str(row.get(col_name, "")).strip()
+            if answer_text == correct_text or answer_text.lower() == correct_text.lower():
+                return _index_to_letter(idx)
+    
+    # Fallback: if correct_answer_column is one of the legacy columns, return its index
+    for idx, col_name in enumerate(legacy_columns):
+        if correct_answer_column == col_name or correct_answer_column.lower() == col_name.lower():
+            return _index_to_letter(idx)
+    
+    # Last resort: assume Correct Answer is always option A (index 0)
+    # This is the typical case for GPQA and similar datasets
+    return "a"
 
 
 def calculate_accuracy(
@@ -15,20 +130,16 @@ def calculate_accuracy(
     """
     Calculate accuracy for a prediction column.
     
-    The correct answer is determined by finding which letter (A, B, C, D) corresponds
-    to the "Correct Answer" text. Typically:
-    - A = Correct Answer
-    - B = Incorrect Answer 1
-    - C = Incorrect Answer 2
-    - D = Incorrect Answer 3
+    The correct answer is determined by finding which letter (A, B, C, D, ..., Z) corresponds
+    to the "Correct Answer" text by matching it with the options/choices.
     
     Args:
         df: DataFrame with predictions and correct answers
-        pred_column: Column name with predicted answer letters ('a', 'b', 'c', 'd', 'n')
+        pred_column: Column name with predicted answer letters ('a', 'b', 'c', 'd', ..., 'z', 'n')
         correct_answer_column: Column name with correct answer text
-        incorrect_answer_1_column: Column name with first incorrect answer text
-        incorrect_answer_2_column: Column name with second incorrect answer text
-        incorrect_answer_3_column: Column name with third incorrect answer text
+        incorrect_answer_1_column: Column name with first incorrect answer text (legacy format)
+        incorrect_answer_2_column: Column name with second incorrect answer text (legacy format)
+        incorrect_answer_3_column: Column name with third incorrect answer text (legacy format)
         
     Returns:
         Accuracy percentage (0-100)
@@ -36,42 +147,28 @@ def calculate_accuracy(
     if pred_column not in df.columns:
         return 0.0
     
-    if correct_answer_column not in df.columns:
+    # Try multiple possible column names for correct answer
+    possible_correct_cols = [
+        correct_answer_column,
+        "correct answer",
+        "Correct Answer",
+        "correct_answer",
+    ]
+    
+    correct_answer_col = None
+    for col in possible_correct_cols:
+        if col in df.columns:
+            correct_answer_col = col
+            break
+    
+    if correct_answer_col is None:
         return 0.0
     
-    # Determine correct answer letter by comparing answer texts
-    # Standard assumption: A=Correct, B=Incorrect1, C=Incorrect2, D=Incorrect3
-    # But we verify by checking if the answer text matches
-    def get_correct_letter(row):
-        correct_text = str(row.get(correct_answer_column, "")).strip()
-        if not correct_text or pd.isna(row.get(correct_answer_column)):
-            return None
-        
-        # Check if correct answer matches any of the choices
-        # Try to extract from choices column if available
-        if "choices" in row.index:
-            choices_str = str(row["choices"])
-            # Look for the correct answer text in choices
-            if correct_text in choices_str:
-                # Find which letter it corresponds to
-                if "A)" in choices_str or choices_str.startswith("A"):
-                    if correct_text in choices_str.split("A)")[1].split("B)")[0] if "B)" in choices_str else choices_str.split("A)")[1]:
-                        return "a"
-                if "B)" in choices_str:
-                    if correct_text in choices_str.split("B)")[1].split("C)")[0] if "C)" in choices_str else choices_str.split("B)")[1]:
-                        return "b"
-                if "C)" in choices_str:
-                    if correct_text in choices_str.split("C)")[1].split("D)")[0] if "D)" in choices_str else choices_str.split("C)")[1]:
-                        return "c"
-                if "D)" in choices_str:
-                    if correct_text in choices_str.split("D)")[1]:
-                        return "d"
-        
-        # Fallback: assume standard order (A=Correct, B=Incorrect1, etc.)
-        # This is the typical case for GPQA
-        return "a"  # Default assumption
-    
-    correct_letters = df.apply(get_correct_letter, axis=1)
+    # Determine correct answer letter for each row
+    correct_letters = df.apply(
+        lambda row: _get_correct_answer_letter(row, correct_answer_col),
+        axis=1
+    )
     pred_letters = df[pred_column].astype(str).str.lower().str.strip()
     
     # Filter to rows where we have both
@@ -96,7 +193,7 @@ def calculate_method_accuracies(
         df: DataFrame with answer predictions
         methods: List of method suffixes (e.g., ['baseline', 'pag', 'sag', 'hint', 'mcsag', 'lsag'])
                  If None, uses all available methods
-        correct_answer_column: Column name with correct answer letters
+        correct_answer_column: Column name with correct answer text (not letter)
         
     Returns:
         Dict mapping method name -> accuracy percentage
@@ -132,7 +229,7 @@ def calculate_all_accuracies(
         answer_dfs: Dict mapping (student_model, generator_model, subject) -> DataFrame
                     Or Dict mapping identifier -> DataFrame (will extract model info from DataFrame)
         methods: List of method suffixes to calculate. If None, uses all available.
-        correct_answer_column: Column name with correct answer letters
+        correct_answer_column: Column name with correct answer text (not letter)
         
     Returns:
         DataFrame with columns: student_model, generator_model, subject, method, accuracy
