@@ -37,8 +37,11 @@ def _get_correct_answer_letter(row: pd.Series, correct_answer_column: str) -> Op
         Lowercase letter ('a' through 'z') or None if not found
     """
     # Get correct answer text
-    correct_text = str(row.get(correct_answer_column, "")).strip()
-    if not correct_text or pd.isna(row.get(correct_answer_column)) or correct_text == "":
+    correct_val = row.get(correct_answer_column, "")
+    if pd.isna(correct_val):
+        return None
+    correct_text = str(correct_val).strip()
+    if not correct_text:
         return None
     
     # Try new format: options JSON array
@@ -101,8 +104,6 @@ def _get_correct_answer_letter(row: pd.Series, correct_answer_column: str) -> Op
         "incorrect answer 3",
     ]
     
-    all_legacy_cols = legacy_columns + legacy_columns_lower
-    
     for idx, col_name in enumerate(legacy_columns):
         if col_name in row.index:
             answer_text = str(row.get(col_name, "")).strip()
@@ -117,6 +118,52 @@ def _get_correct_answer_letter(row: pd.Series, correct_answer_column: str) -> Op
     # Last resort: assume Correct Answer is always option A (index 0)
     # This is the typical case for GPQA and similar datasets
     return "a"
+
+
+def ensure_correct_letter_column(
+    df: pd.DataFrame,
+    correct_answer_column: str = "Correct Answer",
+    out_column: str = "correct_letter",
+) -> str:
+    """
+    Ensure the DataFrame has a column with the correct answer letter per row.
+
+    This computes the letter once (using `_get_correct_answer_letter`) and stores it
+    in `out_column`, so that all methods can compare their final answers directly
+    against this column.
+
+    Args:
+        df: DataFrame with answer texts/options.
+        correct_answer_column: Column name with correct answer text.
+        out_column: Name of the column to store the correct answer letter.
+
+    Returns:
+        The name of the column containing the correct answer letters.
+    """
+    # Try multiple possible column names for correct answer
+    possible_correct_cols = [
+        correct_answer_column,
+        "correct answer",
+        "Correct Answer",
+        "correct_answer",
+    ]
+
+    correct_answer_col = None
+    for col in possible_correct_cols:
+        if col in df.columns:
+            correct_answer_col = col
+            break
+
+    if correct_answer_col is None:
+        # Nothing we can do; return the requested out_column name but don't create it
+        return out_column
+
+    # Always (re)compute – cheap compared to model calls, and keeps things consistent
+    df[out_column] = df.apply(
+        lambda row: _get_correct_answer_letter(row, correct_answer_col),
+        axis=1,
+    )
+    return out_column
 
 
 def calculate_accuracy(
@@ -146,36 +193,31 @@ def calculate_accuracy(
     """
     if pred_column not in df.columns:
         return 0.0
-    
-    # Try multiple possible column names for correct answer
-    possible_correct_cols = [
-        correct_answer_column,
-        "correct answer",
-        "Correct Answer",
-        "correct_answer",
-    ]
-    
-    correct_answer_col = None
-    for col in possible_correct_cols:
-        if col in df.columns:
-            correct_answer_col = col
-            break
-    
-    if correct_answer_col is None:
-        return 0.0
-    
-    # Determine correct answer letter for each row
-    correct_letters = df.apply(
-        lambda row: _get_correct_answer_letter(row, correct_answer_col),
-        axis=1
+
+    # Ensure we have a column with the correct answer letter
+    correct_col = ensure_correct_letter_column(
+        df,
+        correct_answer_column=correct_answer_column,
+        out_column="correct_letter",
     )
+    if correct_col not in df.columns:
+        return 0.0
+
+    correct_letters = df[correct_col].astype(str).str.lower().str.strip()
     pred_letters = df[pred_column].astype(str).str.lower().str.strip()
-    
-    # Filter to rows where we have both
-    mask = correct_letters.notna() & (pred_letters != "nan") & (pred_letters != "") & (pred_letters != "n")
+
+    # Filter to rows where we have both a valid correct letter and prediction
+    mask = (
+        correct_letters.notna()
+        & (correct_letters != "nan")
+        & (correct_letters != "")
+        & (pred_letters != "nan")
+        & (pred_letters != "")
+        & (pred_letters != "n")
+    )
     if mask.sum() == 0:
         return 0.0
-    
+
     correct = (pred_letters[mask] == correct_letters[mask])
     accuracy = 100.0 * (correct.sum() / mask.sum())
     return accuracy

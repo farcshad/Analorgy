@@ -18,19 +18,15 @@ def answer_without_analogy(model: BaseChatModel, question: str, choices: str) ->
     from langchain_core.messages import HumanMessage
     from langchain_openai import ChatOpenAI
 
-    prompt_text = f"""You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
-
-Question:
+    # Baseline prompt: minimal instruction, no extra examples or context.
+    # We only provide the raw question and choices, and ask for a single letter.
+    prompt_text = f"""Question:
 {question}
 
 Choices:
 {choices}
 
-IMPORTANT: Respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
-For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
-Do not include any explanation or reasoning, just the letter and the text of your chosen option.
-
-Answer:""".strip()
+Answer with only the letter of the chosen option (like A, B, C, ...):""".strip()
     
     # Use messages format for ChatOpenAI, string for others
     if isinstance(model, ChatOpenAI):
@@ -81,23 +77,36 @@ def answer_with_analogy(model: BaseChatModel, question: str, choices: str, analo
     # Convert prompt to messages format for ChatOpenAI
     from langchain_core.messages import HumanMessage
     from langchain_openai import ChatOpenAI
+#      You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
 
-    prompt_text = f"""You are answering a multiple-choice question. You must respond with the letter of your answer choice followed by the text of that choice.
+# Question:
+# {question}
 
-Question:
-{question}
+# Choices:
+# {choices}
 
-Choices:
-{choices}
+# Analogy/Explanation:
+# {analogy}
 
-Analogy/Explanation:
-{analogy}
+# Use the analogy to help you choose the correct answer. Then respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
+# For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
+# Do not include any explanation or reasoning, just the letter and the text of your chosen option.
 
-Use the analogy to help you choose the correct answer. Then respond in this format: "A: [text of option A]" or "B: [text of option B]" etc.
-For example, if you choose option A which says "The speed of light", respond with: "A: The speed of light"
-Do not include any explanation or reasoning, just the letter and the text of your chosen option.
+# Answer:
+    prompt_text = f"""You need to select an answer for a question.
+    This is the question:
+    {question}
+    {choices}
 
-Answer:""".strip()
+    Since the question is difficult, we asked a teacher to explain the concepts in this question to you using analogies, which we hope can help you.
+
+    This is the explanation with analogies:
+    {analogy}
+
+    Please combine the explanation to better answer this question.
+
+    Answer:
+    """.strip()
     
     # Use messages format for ChatOpenAI, string for others
     if isinstance(model, ChatOpenAI):
